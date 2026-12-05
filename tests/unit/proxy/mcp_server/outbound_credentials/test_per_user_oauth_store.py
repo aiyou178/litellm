@@ -519,7 +519,7 @@ async def test_expired_unverified_credential_never_reaches_refresh(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_token_endpoint_success_is_typed_with_the_json_body(monkeypatch):
-    import httpx
+    import httpx2 as httpx
 
     from litellm.llms.custom_httpx import http_handler
     from litellm.proxy.mcp_server.outbound_credentials.authz_code_refresher import AuthorizationCodeTokenSuccess
@@ -538,7 +538,7 @@ async def test_token_endpoint_success_is_typed_with_the_json_body(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_token_endpoint_http_denial_preserves_status_and_error_body(monkeypatch):
-    import httpx
+    import httpx2 as httpx
 
     from litellm.llms.custom_httpx import http_handler
     from litellm.proxy.mcp_server.outbound_credentials.authz_code_refresher import AuthorizationCodeTokenDenied
@@ -576,7 +576,7 @@ async def test_token_endpoint_transport_failure_is_typed_unreachable(monkeypatch
 @pytest.mark.asyncio
 @pytest.mark.parametrize("raw_body", [b"<html>error</html>", b'["not-an-object"]'])
 async def test_token_endpoint_malformed_200_body_is_typed_denied(monkeypatch, raw_body: bytes):
-    import httpx
+    import httpx2 as httpx
 
     from litellm.llms.custom_httpx import http_handler
     from litellm.proxy.mcp_server.outbound_credentials.authz_code_refresher import AuthorizationCodeTokenDenied

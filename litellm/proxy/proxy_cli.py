@@ -16,7 +16,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Annotated, Any, Final, Protocol
 
 import click
-import httpx
+import httpx2 as httpx
 from click.core import ParameterSource
 from dotenv import load_dotenv
 from pydantic import BeforeValidator, ConfigDict, TypeAdapter
@@ -287,7 +287,7 @@ def _gunicorn_settings() -> _GunicornSettings:
 class ProxyInitializationHelpers:
     @staticmethod
     def echo_litellm_version():
-        pkg_version: Final = importlib.metadata.version("litellm")
+        pkg_version: Final = importlib.metadata.version("aiyou-litellm")
         click.echo(f"\nLiteLLM: Current Version = {pkg_version}\n")
 
     _echo_litellm_version = echo_litellm_version

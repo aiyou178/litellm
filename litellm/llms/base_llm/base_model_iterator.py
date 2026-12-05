@@ -10,7 +10,7 @@ from litellm.litellm_core_utils.core_helpers import loads_json_object
 from litellm.litellm_core_utils.hidden_params import set_extra_attribute, stored_attribute
 
 if TYPE_CHECKING:
-    import httpx
+    import httpx2 as httpx
 from litellm.types.llms.openai import ChatCompletionRedactedThinkingBlock, ChatCompletionThinkingBlock
 from litellm.types.utils import (
     Choices,

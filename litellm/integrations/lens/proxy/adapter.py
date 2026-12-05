@@ -7,7 +7,7 @@ from ipaddress import IPv6Address, ip_address
 from typing import Annotated, Final
 from urllib.parse import urlencode, urlsplit
 
-import httpx
+import httpx2 as httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict

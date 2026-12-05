@@ -258,7 +258,7 @@ class SetupWizard:
     @staticmethod
     def _print_welcome() -> None:
         try:
-            version = importlib.metadata.version("litellm")
+            version = importlib.metadata.version("aiyou-litellm")
         except Exception:
             version = "unknown"
         print()

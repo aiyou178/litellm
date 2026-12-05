@@ -14,12 +14,12 @@ from typing import Final, Literal, NamedTuple
 from unittest.mock import AsyncMock, MagicMock, call
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2 as httpx
 import pytest
 import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, Span
 from pydantic import JsonValue, TypeAdapter

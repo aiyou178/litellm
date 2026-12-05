@@ -9,16 +9,9 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
+from litellm.litellm_core_utils.httpx2_compat import httpx_accept_encoding
+
 _ZSTD: Final = "zstd"
-_ALWAYS_DECODABLE: Final = "gzip, deflate"
-
-
-def httpx_accept_encoding() -> str:
-    try:
-        from httpx._client import ACCEPT_ENCODING
-    except ImportError:
-        return _ALWAYS_DECODABLE
-    return ACCEPT_ENCODING
 
 
 def decodable_accept_encoding(advertised: str) -> str:

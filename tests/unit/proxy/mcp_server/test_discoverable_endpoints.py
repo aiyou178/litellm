@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Final, Literal
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx2
 import pytest
 from fastapi import HTTPException, Request, Response
 from typing_extensions import ReadOnly, TypedDict
@@ -8637,7 +8638,6 @@ async def test_resolve_active_litellm_key_transport_error_over_permanent_fault_i
     """A reconnect that dies on a missing engine binary raises the transport error last, with the
     BinaryNotFoundError as __context__. The binary is what blocks recovery, so the key read is "faulted",
     not the "unavailable" that the outer ConnectError alone would suggest."""
-    import httpx
     from prisma.engine.errors import BinaryNotFoundError
 
     from litellm.proxy._types import hash_token
@@ -8646,13 +8646,13 @@ async def test_resolve_active_litellm_key_transport_error_over_permanent_fault_i
         _resolve_active_litellm_key,
     )
 
-    def _reconnect_failed() -> httpx.ConnectError:
+    def _reconnect_failed() -> httpx2.ConnectError:
         try:
             raise BinaryNotFoundError("query engine binary not found")
         except BinaryNotFoundError:
             try:
-                raise httpx.ConnectError("All connection attempts failed")
-            except httpx.ConnectError as transport_error:
+                raise httpx2.ConnectError("All connection attempts failed")
+            except httpx2.ConnectError as transport_error:
                 return transport_error
 
     rust_auth_stores.key.rows[hash_token("sk-during-failed-reconnect")] = _reconnect_failed()
@@ -12922,7 +12922,12 @@ async def test_enforced_login_warms_verified_token_readable_without_database_loo
 @pytest.mark.parametrize("dcr_bridge", [False, True])
 @pytest.mark.parametrize("flow", ["register", "mint"])
 async def test_dcr_refusal_is_actionable_without_upstream_body(
-    upstream_status: int, auth_type: MCPAuth, dcr_bridge: bool, flow: str, monkeypatch: pytest.MonkeyPatch
+    upstream_status: int,
+    auth_type: MCPAuth,
+    dcr_bridge: bool,
+    flow: str,
+    monkeypatch: pytest.MonkeyPatch,
+    respx_mock: MockRouter,
 ) -> None:
     from typing import Final
 
@@ -12939,10 +12944,8 @@ async def test_dcr_refusal_is_actionable_without_upstream_body(
         server_id=f"refused-{auth_type}-{dcr_bridge}-{flow}-{upstream_status}",
         client_id=None,
     )
-    import respx
-
     monkeypatch.setenv("DISABLE_AIOHTTP_TRANSPORT", "True")
-    with respx.mock as upstream:
+    with respx_mock as upstream:
         registration: Final = upstream.post(server.registration_url).mock(
             return_value=httpx.Response(upstream_status, text="Forbidden private upstream details")
         )

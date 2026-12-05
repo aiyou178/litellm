@@ -15,7 +15,7 @@ from typing import (
     final,
 )
 
-import httpx
+import httpx2 as httpx
 from pydantic import JsonValue
 from typing_extensions import disjoint_base
 

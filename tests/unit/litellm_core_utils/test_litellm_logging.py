@@ -25,7 +25,7 @@ from types import MappingProxyType, ModuleType
 from typing import ClassVar, Final, Literal, TypeAlias, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 import pytest_asyncio
 import respx

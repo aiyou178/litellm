@@ -27,7 +27,7 @@ from typing import (
 )
 from uuid import NAMESPACE_URL, uuid5
 
-import httpx
+import httpx2 as httpx
 from fastapi import HTTPException
 from litellm_enterprise.proxy.common_utils.managed_object_attribution import creator_billing_context
 from openai import APIConnectionError, AsyncOpenAI

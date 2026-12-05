@@ -21,7 +21,7 @@ import pytest
 import respx
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 
 import litellm
 from litellm.caching.base_cache import BaseCache

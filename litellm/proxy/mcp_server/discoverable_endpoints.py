@@ -21,6 +21,7 @@ from typing import (
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import httpx
+import httpx2
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from mcp.client.auth.utils import get_client_metadata_scopes, union_scopes
@@ -1499,7 +1500,7 @@ async def exchange_token_with_server(
             data=token_data,
         )
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except (httpx.HTTPStatusError, httpx2.HTTPStatusError) as exc:
         fault: Final = classify_upstream_token_rejection(
             exc.response,
             credential_source="gateway_stored" if cimd_client_id else _token_credential_source(resolved_server),
@@ -2078,7 +2079,7 @@ async def _post_dcr_registration(
     registration_url: str,
     register_data: Mapping[str, object],
     server_id: str,
-) -> httpx.Response:
+) -> httpx2.Response:
     """POST an RFC 7591 registration to the upstream and return its response, relaying a classified
     upstream rejection instead of a generic 500 and failing loud on an absent response."""
     headers: Final = {
@@ -2093,7 +2094,7 @@ async def _post_dcr_registration(
             json=register_data,
         )
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except (httpx.HTTPStatusError, httpx2.HTTPStatusError) as exc:
         status_code, detail = dcr_fault_detail(classify_upstream_dcr_rejection(exc.response, log_context=server_id))
         raise HTTPException(status_code=status_code, detail=detail) from exc
     return response
@@ -3019,7 +3020,7 @@ async def fetch_upstream_oauth_protected_resource(
 def is_network_error(exc: Exception) -> bool:
     """True for transport-layer failures (connection refused, DNS, TLS, timeout)
     as opposed to HTTP protocol errors (4xx/5xx with a valid response)."""
-    return isinstance(exc, httpx.TransportError)
+    return isinstance(exc, (httpx.TransportError, httpx2.TransportError))
 
 
 @public_catalog_operation

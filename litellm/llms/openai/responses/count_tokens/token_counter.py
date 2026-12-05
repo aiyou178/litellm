@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
-import httpx
+import httpx2 as httpx
 import openai
 from pydantic import JsonValue
 from typing_extensions import assert_never

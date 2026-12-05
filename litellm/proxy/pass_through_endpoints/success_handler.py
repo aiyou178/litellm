@@ -9,7 +9,7 @@ from typing import Final, ParamSpec
 from urllib.parse import urlparse
 
 import anyio
-import httpx
+import httpx2 as httpx
 from pydantic import TypeAdapter
 from typing_extensions import ReadOnly, TypedDict
 

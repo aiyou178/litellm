@@ -6,8 +6,8 @@ from collections.abc import Iterator, Sequence
 from typing import Final, cast
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-import httpx
 import pytest
+import httpx2 as httpx
 from fastapi import HTTPException
 
 import litellm

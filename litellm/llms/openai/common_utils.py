@@ -16,7 +16,7 @@ from contextlib import suppress
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Optional, Protocol
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2 as httpx
 import openai
 from openai import AsyncAzureOpenAI, AsyncOpenAI, AzureOpenAI, DefaultAsyncHttpxClient, DefaultHttpxClient, OpenAI
 from openai.types.chat import ChatCompletion, ChatCompletionChunk, ChatCompletionMessage
@@ -199,12 +199,23 @@ class RelayOnlyBodyOpenAIError(OpenAIError, RelayOnlyBodyLLMException):
     pass
 
 
-def upstream_error_response(error: Exception) -> httpx.Response | None:
+def upstream_error_response(error: object) -> httpx.Response | None:
     if not isinstance(error, (openai.APIStatusError, httpx.HTTPStatusError)):
         return None
-    return error_response_without_credentials(
+    response: Final = error_response_without_credentials(
         error.response.status_code, error.response, "https://docs.litellm.ai/docs"
     )
+    transport_error: Final = error.__context__
+    if (
+        isinstance(error, openai.APIStatusError)
+        and isinstance(transport_error, httpx.HTTPStatusError)
+        and transport_error.response.status_code == response.status_code
+        and transport_error.request.method == error.request.method
+        and transport_error.request.url == error.request.url
+    ):
+        with suppress(RuntimeError):
+            response.elapsed = transport_error.response.elapsed
+    return response
 
 
 def upstream_error_body(error: Exception) -> Mapping[str, object] | None:

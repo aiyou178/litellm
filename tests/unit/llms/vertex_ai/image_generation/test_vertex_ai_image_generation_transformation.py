@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from unittest.mock import MagicMock, patch
 from typing import Final
 
-import httpx
+import httpx2 as httpx
 import pytest
 from google.oauth2.credentials import Credentials
 from pydantic import ValidationError

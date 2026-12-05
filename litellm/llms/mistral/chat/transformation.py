@@ -12,7 +12,7 @@ from itertools import accumulate, count
 from typing import TYPE_CHECKING, Final, Literal, cast, get_type_hints, overload
 from urllib.parse import urlparse
 
-import httpx
+import httpx2 as httpx
 from pydantic import JsonValue, TypeAdapter
 from typing_extensions import TypeIs, assert_never  # noqa: TID251  # these are absent from typing on Python 3.10
 

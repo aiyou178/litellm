@@ -18,8 +18,8 @@ from importlib.metadata import PackageNotFoundError, packages_distributions, req
 from itertools import chain
 from typing import Final
 
-EXTRAS_ONLY_MODULES = ("fastapi", "uvicorn", "keyring", "mcp", "mcp_types", "httpx2", "httpcore2")
-SDK_DISTRIBUTIONS: Final = frozenset({"litellm", "litellm-core"})
+EXTRAS_ONLY_MODULES = ("fastapi", "uvicorn", "keyring", "mcp", "mcp_types", "httpx", "httpcore")
+SDK_DISTRIBUTIONS: Final = frozenset({"aiyou-litellm", "litellm", "litellm-core"})
 REQUIREMENT_NAME: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 EXTRA_MARKER: Final = re.compile(r";.*\bextra\s*==")
 
@@ -82,7 +82,7 @@ def check_import() -> str:
     distributions = tuple(
         distribution.metadata["Name"]
         for distribution in installed_distributions()
-        if distribution.metadata["Name"] in ("litellm", "litellm-core")
+        if distribution.metadata["Name"] in SDK_DISTRIBUTIONS
     )
     _require(len(distributions) == 1, f"expected one SDK distribution, found {distributions}")
     distribution = distributions[0]

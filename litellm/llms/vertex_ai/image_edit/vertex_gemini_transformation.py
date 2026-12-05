@@ -5,13 +5,13 @@ from collections.abc import Mapping, Sequence
 from io import BufferedReader, BytesIO
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
-import httpx
-from httpx._types import RequestFiles
+import httpx2 as httpx
 from pydantic import ConfigDict, TypeAdapter
 
 import litellm
 from litellm.images.fan_out import image_request_count
 from litellm.images.utils import ImageEditRequestUtils
+from litellm.litellm_core_utils.httpx2_compat import RequestFiles
 from litellm.llms.base_llm.image_edit.transformation import BaseImageEditConfig
 from litellm.llms.gemini.image_usage_transformation import transform_gemini_image_usage
 from litellm.llms.vertex_ai.common_utils import (
