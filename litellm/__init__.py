@@ -82,7 +82,7 @@ from litellm.constants import (
     DEFAULT_SOFT_BUDGET,
     DEFAULT_ALLOWED_FAILS,
 )
-import httpx
+import httpx2 as httpx
 from openai import DefaultAsyncHttpxClient, DefaultHttpxClient
 
 

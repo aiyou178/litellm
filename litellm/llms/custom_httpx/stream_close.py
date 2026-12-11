@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Protocol, runtime_checkable
 
-import httpx
+import httpx2 as httpx
 
 
 @runtime_checkable

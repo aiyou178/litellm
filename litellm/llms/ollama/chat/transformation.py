@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
-from httpx._models import Headers, Response
 from pydantic import BaseModel, TypeAdapter
 from typing_extensions import TypedDict
 
@@ -22,6 +21,7 @@ from litellm.litellm_core_utils.core_helpers import (
     subscript,
     sum_of,
 )
+from litellm.litellm_core_utils.httpx2_compat import Headers, Response
 from litellm.litellm_core_utils.prompt_templates.common_utils import (
     convert_content_list_to_str,
     extract_images_from_message,

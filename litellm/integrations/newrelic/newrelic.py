@@ -220,7 +220,7 @@ class NewRelicLogger(CustomLogger):
         try:
             from importlib.metadata import version
 
-            return version("litellm")
+            return version("aiyou-litellm")
         except Exception as e:
             verbose_logger.warning("Unable to determine litellm version: %s", e)
             return "unknown"

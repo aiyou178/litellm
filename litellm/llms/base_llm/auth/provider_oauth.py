@@ -7,7 +7,7 @@ from threading import Lock
 from time import monotonic
 from typing import Annotated, Final, Protocol, TypeVar
 
-import httpx
+import httpx2 as httpx
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError
 from typing_extensions import assert_never
 

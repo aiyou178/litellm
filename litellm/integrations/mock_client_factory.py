@@ -13,10 +13,10 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final, cast
 
-import httpx
-from httpx._types import RequestFiles
+import httpx2 as httpx
 
 from litellm._logging import verbose_logger
+from litellm.litellm_core_utils.httpx2_compat import RequestFiles
 
 if TYPE_CHECKING:
     from litellm.litellm_core_utils.litellm_logging import Logging as LiteLLMLoggingObject

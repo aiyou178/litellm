@@ -117,7 +117,7 @@ async def post_client_credentials_grant(
         response: Final = await client.post(  # pyright: ignore[reportUnknownMemberType]  # handler params are coarsely typed
             url, headers={"Accept": "application/json", **headers}, data=form
         )
-    except httpx.HTTPStatusError as status_err:
+    except (httpx.HTTPStatusError, httpx2.HTTPStatusError) as status_err:
         status_code: Final = status_err.response.status_code
         verbose_logger.warning(
             "OAuth2 client_credentials token request denied:\n  upstream exchange: %s",

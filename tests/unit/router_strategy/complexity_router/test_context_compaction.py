@@ -5,7 +5,7 @@ from copy import deepcopy
 from functools import partial
 from typing import Final, Literal
 
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 

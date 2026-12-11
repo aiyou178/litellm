@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from typing import Final
 
-import httpx
+import httpx2 as httpx
 
 from litellm.exceptions import ContentPolicyViolationError
 
@@ -22,7 +22,7 @@ class AzureOpenAIExceptionMapping:
         """
         Create a content policy violation error
         """
-        azure_error, inner_error = AzureOpenAIExceptionMapping._extract_azure_error(original_exception)
+        azure_error, inner_error = AzureOpenAIExceptionMapping.extract_azure_error(original_exception)
 
         # Prefer the provider message/type/code when present.
         provider_message: Final = (azure_error.get("message") if isinstance(azure_error, dict) else None) or message
@@ -57,8 +57,8 @@ class AzureOpenAIExceptionMapping:
         )
 
     @staticmethod
-    def _extract_azure_error(
-        original_exception: Exception,
+    def extract_azure_error(
+        original_exception: object,
     ) -> tuple[Mapping[str, object], object]:
         """Extract Azure OpenAI error payload and inner error details.
 

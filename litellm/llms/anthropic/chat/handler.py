@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal, Union, cast
 
-import httpx
+import httpx2 as httpx
 from pydantic import TypeAdapter
 
 import litellm

@@ -15,7 +15,7 @@ from typing import (
     final,
 )
 
-import httpx
+import httpx2 as httpx
 from pydantic import JsonValue
 from typing_extensions import disjoint_base
 
@@ -62,9 +62,7 @@ def drain_post_call_redis_batches() -> Future[None]: ...
 class NativeCostMapSource:
     def __new__(cls, url: str, *, use_http_settings: bool) -> NativeCostMapSource: ...
     @staticmethod
-    def remote(
-        url: str, *, local_only: bool, offline: bool, use_http_settings: bool
-    ) -> NativeCostMapSource | None: ...
+    def remote(url: str, *, local_only: bool, offline: bool, use_http_settings: bool) -> NativeCostMapSource | None: ...
     @property
     def shown_url(self) -> str: ...
     def fetch_blocking(self, policy: NativeFetchPolicy) -> NativeFetched | NativeFetchFailed: ...
@@ -277,9 +275,7 @@ class NativeRateCard:
 @final
 class NativeModelCostMap:
     @staticmethod
-    def bundled(
-        min_model_count: int | None = None, max_shrink_ratio: float | None = None
-    ) -> NativeModelCostMap: ...
+    def bundled(min_model_count: int | None = None, max_shrink_ratio: float | None = None) -> NativeModelCostMap: ...
     @property
     def min_model_count(self) -> int: ...
     @property

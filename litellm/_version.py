@@ -19,4 +19,4 @@ if _legacy_version is not None and _core_version is not None:
         "Install them in separate environments."
     )
 
-version = _legacy_version or _core_version or "unknown"
+version = _installed_version("aiyou-litellm") or _legacy_version or _core_version or "unknown"

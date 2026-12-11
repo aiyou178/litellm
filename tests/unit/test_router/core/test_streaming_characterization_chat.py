@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from typing import Final, NoReturn
 from unittest.mock import patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 from fastapi import HTTPException
 

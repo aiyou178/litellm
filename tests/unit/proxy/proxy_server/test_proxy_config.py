@@ -27,6 +27,7 @@ from typing import Any, Dict, Final
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
+import httpx2
 import pytest
 import respx
 from cryptography.hazmat.primitives import hashes
@@ -5946,7 +5947,7 @@ async def test_cached_environment_variables_row_older_than_the_stored_one_change
 @pytest.mark.parametrize(
     "writer_error",
     [
-        httpx.ConnectError("Can't reach database server"),
+        httpx2.ConnectError("Can't reach database server"),
         DataError(
             {"user_facing_error": {"message": "Error querying the database: FATAL: sorry, too many clients already"}}
         ),

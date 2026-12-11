@@ -40,7 +40,7 @@ from collections.abc import Callable
 from typing import Any, Dict, Final, Optional
 from unittest.mock import DEFAULT, AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2 as httpx
 import openai
 import pytest
 import respx

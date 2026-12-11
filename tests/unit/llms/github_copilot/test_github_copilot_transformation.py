@@ -3,8 +3,9 @@ from pathlib import Path
 from typing import Final
 from unittest.mock import MagicMock, patch
 
-import httpx
 import pytest
+import httpx2 as httpx
+from respx import MockRouter
 
 import litellm
 

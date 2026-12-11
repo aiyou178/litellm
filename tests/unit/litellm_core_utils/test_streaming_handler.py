@@ -15,7 +15,7 @@ from types import CodeType, FrameType, MappingProxyType, TracebackType
 from typing import AsyncIterator, Callable, Final, Iterator, Literal, NoReturn, Optional, cast
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 from openai import AsyncOpenAI, AsyncStream, OpenAI, Stream
@@ -1309,7 +1309,7 @@ async def test_bridged_stream_mid_stream_fallback_error_is_rebuilt_around_the_pr
 @pytest.mark.asyncio
 @pytest.mark.parametrize("merge_reasoning", [True, False], ids=["merged_into_content", "kept_as_reasoning"])
 async def test_mid_stream_break_after_reasoning_disqualifies_continuation(logging_obj: Logging, merge_reasoning: bool):
-    import httpx
+    import httpx2 as httpx
 
     from litellm.exceptions import MidStreamFallbackError
 
@@ -7188,7 +7188,7 @@ async def test_transport_read_error_after_finish_reason_ends_stream_gracefully(
     logging_obj: Logging,
 ):
     """A trailing connection reset after the provider's finish chunk must not fail the stream."""
-    import httpx
+    import httpx2 as httpx
 
     completion_stream = TransportErrorAfterChunksIterator(
         model_responses=[
@@ -7257,7 +7257,7 @@ async def test_transport_read_error_before_finish_reason_raises(logging_obj: Log
     transport used to swallow mid-stream connection resets, so the wrapper saw a
     clean end-of-stream and fabricated finish_reason "stop".
     """
-    import httpx
+    import httpx2 as httpx
 
     from litellm.exceptions import MidStreamFallbackError
 

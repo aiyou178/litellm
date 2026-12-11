@@ -12,7 +12,7 @@ from importlib.metadata import PackageNotFoundError, version
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
-import httpx
+import httpx2 as httpx
 from pydantic import TypeAdapter
 
 from litellm.caching.dual_cache import DualCache
@@ -217,7 +217,7 @@ def build_audit_pipeline(settings: ControlPlaneSettings, sinks: tuple[AuditSink,
 
 def litellm_product() -> Product:
     try:
-        return Product(version=version("litellm"))
+        return Product(version=version("aiyou-litellm"))
     except PackageNotFoundError:
         return Product(version="unknown")
 

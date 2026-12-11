@@ -367,6 +367,7 @@ def _requires_oauth_discovery(
 
 
 _StringList: TypeAlias = list[str]
+_MCPHTTPStatusErrors: Final = (HTTPStatusError, httpx2.HTTPStatusError)
 _StringMap: TypeAlias = dict[str, str]
 _ToolParamMap: TypeAlias = dict[str, list[str]]
 _EnvVarList: TypeAlias = list[dict[str, object]]
@@ -1029,8 +1030,8 @@ async def _mcp_server_reachability(
     if server.transport not in (MCPTransport.http, MCPTransport.sse) or not server.url:
         return "unknown", "Server reachability requires an HTTP or SSE URL"
     try:
-        url: Final = httpx.URL(server.url)
-    except (httpx.InvalidURL, ValueError):
+        url: Final = httpx2.URL(server.url)
+    except (httpx2.InvalidURL, ValueError):
         return "unknown", "Server reachability requires an HTTP URL without embedded credentials"
     if url.scheme not in ("http", "https") or not url.host or url.userinfo:
         return "unknown", "Server reachability requires an HTTP URL without embedded credentials"
@@ -1049,7 +1050,7 @@ async def _mcp_server_reachability(
 
     try:
         await asyncio.wait_for(probe(), timeout=timeout)
-    except (asyncio.TimeoutError, httpx.TimeoutException):
+    except (asyncio.TimeoutError, httpx.TimeoutException, httpx2.TimeoutException):
         return "unhealthy", f"Reachability check timed out after {timeout} seconds"
     except asyncio.CancelledError:
         return "unknown", "Reachability check was cancelled"
@@ -1071,11 +1072,11 @@ async def _openapi_spec_health(
         await asyncio.wait_for(load_openapi_spec_async(spec_path, max_bytes=10 * 1024 * 1024), timeout=timeout)
     except asyncio.TimeoutError:
         return "unhealthy", f"OpenAPI specification check timed out after {timeout} seconds"
-    except HTTPStatusError as exc:
+    except _MCPHTTPStatusErrors as exc:
         return "unhealthy", f"OpenAPI specification request failed (HTTP {exc.response.status_code})"
     except HTTPResponseLimitError as exc:
         return "unknown", f"OpenAPI specification probe refused: {exc}"
-    except (httpx.RequestError, ValueError, OSError) as exc:
+    except (httpx.RequestError, httpx2.RequestError, ValueError, OSError) as exc:
         return "unhealthy", f"OpenAPI specification could not be loaded ({type(exc).__name__})"
     return "healthy", None
 
@@ -5502,7 +5503,7 @@ class MCPServerManager:
             and base_port == target_port
         )
 
-    async def _fetch_oauth_discovery_url(self, url: str, server_url: str) -> httpx.Response:
+    async def _fetch_oauth_discovery_url(self, url: str, server_url: str) -> httpx2.Response:
         client: Final = get_async_httpx_client(
             llm_provider=httpxSpecialProvider.MCP,
             params={"timeout": MCP_METADATA_TIMEOUT},
@@ -5590,7 +5591,7 @@ class MCPServerManager:
             if metadata is not None and resource_scopes:
                 metadata.scopes = resource_scopes
             return metadata, attempts
-        except HTTPStatusError as exc:
+        except _MCPHTTPStatusErrors as exc:
             return await self._discover_after_status_error(server_url, exc, allow_origin_fallback=allow_origin_fallback)
         except Exception as exc:  # pragma: no cover - network/transient issues
             verbose_logger.debug("MCP OAuth discovery failed for %s: %s", server_url, exc)
@@ -5599,7 +5600,7 @@ class MCPServerManager:
     async def _discover_after_status_error(
         self,
         server_url: str,
-        exc: HTTPStatusError,
+        exc: HTTPStatusError | httpx2.HTTPStatusError,
         *,
         allow_origin_fallback: bool,
     ) -> tuple[MCPOAuthMetadata | None, tuple[str, ...]]:

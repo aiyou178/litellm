@@ -13914,6 +13914,10 @@ async def _close_audio_speech_response(_response: HttpxBinaryResponseContent) ->
     """Release the upstream connection holding this response's audio."""
     with contextlib.suppress(Exception):
         await _response.aclose()
+    with contextlib.suppress(Exception):
+        stream: Final = _response.response.stream
+        if isinstance(stream, httpx.AsyncByteStream):
+            await stream.aclose()
 
 
 async def _fail_audio_speech_response(_response: HttpxBinaryResponseContent, error: Exception) -> None:

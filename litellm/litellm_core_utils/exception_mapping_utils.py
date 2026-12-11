@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal, Protocol, cast
 
-import httpx
+import httpx2 as httpx
 from pydantic import TypeAdapter, ValidationError
 
 import litellm
@@ -451,6 +451,8 @@ def _map_openai_exception(
     body: Final[Mapping[str, object] | None] = (
         dict(relayed_error) if relayed_error is not None else getattr(original_exception, "body", None)
     )
+    error_body_type: Final = body.get("type") if isinstance(body, Mapping) else None
+    error_body_code: Final = body.get("code") if isinstance(body, Mapping) else None
     initial_message: Final = (
         get_error_message(error_obj=original_exception) if relayed_error is None else str(relayed_error["message"])
     )
@@ -473,12 +475,15 @@ def _map_openai_exception(
     else:
         exception_provider = custom_llm_provider[0].upper() + custom_llm_provider[1:] + "Exception"
     copilot_app_hint: Final = _github_copilot_custom_app_hint(custom_llm_provider, request_kwargs)
+    unsupported_copilot_model: Final = custom_llm_provider == "github_copilot" and (
+        error_body_code == "model_not_supported" or "model_not_supported" in error_str
+    )
     message: Final = (
         f"{normalized_message} {copilot_app_hint}"
         if (
             copilot_app_hint is not None
             and getattr(original_exception, "status_code", None) in (400, 401, 403)
-            and "model_not_supported" not in error_str
+            and not unsupported_copilot_model
         )
         else normalized_message
     )
@@ -501,7 +506,7 @@ def _map_openai_exception(
             response=response,
             litellm_debug_info=extra_information,
         )
-    elif custom_llm_provider == "github_copilot" and "model_not_supported" in error_str:
+    elif unsupported_copilot_model:
         from litellm.llms.github_copilot.per_user_auth import (
             github_copilot_account_in_use,
             github_copilot_sign_in_app_hint,
@@ -522,7 +527,9 @@ def _map_openai_exception(
             litellm_debug_info=extra_information,
             body=body,
         )
-    elif "invalid_request_error" in error_str and "model_not_found" in error_str:
+    elif ("invalid_request_error" in error_str and "model_not_found" in error_str) or (
+        error_body_type == "invalid_request_error" and error_body_code == "model_not_found"
+    ):
         raise NotFoundError(
             message=f"{exception_provider} - {message}",
             llm_provider=custom_llm_provider,
@@ -542,6 +549,7 @@ def _map_openai_exception(
         ("invalid_request_error" in error_str and "content_policy_violation" in error_str)
         or ("Invalid prompt" in error_str and "violating our usage policy" in error_str)
         or ("request was rejected as a result of the safety system" in error_str.lower())
+        or ("request was rejected as a result of our safety system" in error_str.lower())
     ):
         raise ContentPolicyViolationError(
             message=f"ContentPolicyViolationError: {exception_provider} - {message}",
@@ -571,7 +579,9 @@ def _map_openai_exception(
             litellm_debug_info=extra_information,
             body=body,
         )
-    elif "invalid_request_error" in error_str and "Incorrect API key provided" not in error_str:
+    elif (
+        "invalid_request_error" in error_str or error_body_type == "invalid_request_error"
+    ) and "Incorrect API key provided" not in error_str:
         invalid_request_status: Final = getattr(original_exception, "status_code", None)
         if invalid_request_status == 401:
             raise AuthenticationError(
@@ -631,6 +641,7 @@ def _map_openai_exception(
     elif (
         "The api_key client option must be set either by passing api_key to the client or by setting the OPENAI_API_KEY environment variable"
         in error_str
+        or "Missing credentials. Please pass an" in error_str
     ):
         raise AuthenticationError(
             message=f"AuthenticationError: {exception_provider} - {message}",
@@ -2294,7 +2305,12 @@ def _map_azure_exception(
     exception_provider: str,
     extra_information: str,
 ) -> None:
-    response: Final = _without_credentials(getattr(original_exception, "response", None))
+    from litellm.llms.azure.exception_mapping import AzureOpenAIExceptionMapping
+    from litellm.llms.openai.common_utils import upstream_error_response
+
+    response: Final = upstream_error_response(original_exception) or _without_credentials(
+        getattr(original_exception, "response", None)
+    )
     message = get_error_message(error_obj=original_exception)
     if message is None:
         if hasattr(original_exception, "message"):
@@ -2302,27 +2318,12 @@ def _map_azure_exception(
         else:
             message = str(original_exception)
 
-    # Azure OpenAI (especially Images) often nests error details under
-    # body["error"]. Detect content policy violations using the structured
-    # payload in addition to string matching.
-    azure_error_code: str | None = None
-    try:
-        body_dict: Final[object] = getattr(original_exception, "body", None) or {}
-        if isinstance(body_dict, dict):
-            if isinstance(body_dict.get("error"), dict):
-                azure_error_code = body_dict["error"].get("code")
-                # Also check inner_error for
-                # ResponsibleAIPolicyViolation which indicates a
-                # content policy violation even when the top-level
-                # code is generic (e.g. "invalid_request_error").
-                if azure_error_code != "content_policy_violation":
-                    _inner: Final = body_dict["error"].get("inner_error") or body_dict["error"].get("innererror")
-                    if isinstance(_inner, dict) and _inner.get("code") == "ResponsibleAIPolicyViolation":
-                        azure_error_code = "content_policy_violation"
-            else:
-                azure_error_code = body_dict.get("code")
-    except Exception:
-        azure_error_code = None
+    azure_error, inner_error = AzureOpenAIExceptionMapping.extract_azure_error(original_exception)
+    azure_error_code: Final = (
+        "content_policy_violation"
+        if isinstance(inner_error, Mapping) and inner_error.get("code") == "ResponsibleAIPolicyViolation"
+        else azure_error.get("code")
+    )
 
     if "Internal server error" in error_str:
         raise litellm.InternalServerError(
@@ -2343,10 +2344,6 @@ def _map_azure_exception(
     elif azure_error_code == "content_policy_violation" or ExceptionCheckers.is_azure_content_policy_violation_error(
         error_str
     ):
-        from litellm.llms.azure.exception_mapping import (
-            AzureOpenAIExceptionMapping,
-        )
-
         raise AzureOpenAIExceptionMapping.create_content_policy_violation_error(
             message=message,
             model=model,

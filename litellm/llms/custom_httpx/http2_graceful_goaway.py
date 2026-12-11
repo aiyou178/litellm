@@ -2,9 +2,9 @@ from collections.abc import Iterator
 from functools import cache
 from typing import Final
 
-import httpcore
-import httpcore._async.http2
-import httpcore._sync.http2
+import httpcore2 as httpcore
+import httpcore2._async.http2
+import httpcore2._sync.http2
 from h2.config import H2Configuration
 from h2.connection import H2Connection
 from h2.errors import ErrorCodes

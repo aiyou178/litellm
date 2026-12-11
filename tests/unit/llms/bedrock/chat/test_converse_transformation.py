@@ -10,7 +10,7 @@ from itertools import chain
 from typing import Final, Literal, TypeAlias
 from unittest.mock import MagicMock, Mock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 

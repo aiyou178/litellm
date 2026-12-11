@@ -241,7 +241,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable
     from typing import ParamSpec, overload
 
-    import httpx
+    import httpx2 as httpx
     from openai.pagination import AsyncCursorPage
     from openai.types.beta.assistant import Assistant
     from openai.types.beta.assistant_deleted import AssistantDeleted

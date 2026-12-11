@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Callable, Final, Literal
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 from fastapi import HTTPException
 from mcp import ReadResourceResult, Resource
@@ -11571,8 +11571,6 @@ async def test_mcp_origin_admission_precedes_authentication(
     origin_headers: tuple[tuple[str, str], ...],
     expected_status: int,
 ) -> None:
-    import httpx
-
     from litellm.proxy.mcp_server import server
 
     authenticate: Final = AsyncMock(side_effect=HTTPException(status_code=401, detail="authentication required"))

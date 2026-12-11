@@ -12,7 +12,8 @@ from typing import Final, Literal
 from unittest.mock import patch
 
 import anthropic
-import httpx
+import httpx as legacy_httpx
+import httpx2 as httpx
 import pytest
 from anthropic.types import Message, ToolUseBlock
 
@@ -4538,10 +4539,12 @@ def _body(chunks: Sequence[object]) -> bytes:
 
 def _sdk_client(chunks: Sequence[object]) -> anthropic.Anthropic:
     body: Final = _body(chunks)
-    transport: Final = httpx.MockTransport(
-        lambda _request: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body)
+    transport: Final = legacy_httpx.MockTransport(
+        lambda _request: legacy_httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body)
     )
-    return anthropic.Anthropic(api_key="test", base_url="http://test", http_client=httpx.Client(transport=transport))
+    return anthropic.Anthropic(
+        api_key="test", base_url="http://test", http_client=legacy_httpx.Client(transport=transport)
+    )
 
 
 def _sdk_message(chunks: Sequence[object]) -> Message:
