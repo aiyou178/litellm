@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from importlib import import_module
 from typing import TYPE_CHECKING, Final, cast  # noqa: TID251  # native class is validated at the binding boundary
 
 import tiktoken
@@ -11,9 +12,7 @@ from litellm.rust_bridge.bindings import NativeBinding
 from litellm.rust_bridge.catalog import Route, RouteContext
 
 if TYPE_CHECKING:
-    from tokenizers import Tokenizer as PythonHuggingFaceTokenizer
-
-    from litellm.litellm_core_utils.tokenizer import Encoding, HuggingFace
+    from litellm.litellm_core_utils.tokenizer import Encoding, HuggingFace, HuggingFaceTokenizerV1
     from litellm.rust_bridge._rust import Tokenizer as NativeTokenizer
 
 
@@ -78,14 +77,20 @@ def get_encoding(name: str) -> Encoding:
     )
 
 
-def _python_tokenizer() -> type[PythonHuggingFaceTokenizer]:
+def _python_tokenizer() -> type[HuggingFaceTokenizerV1]:
     try:
-        from tokenizers import Tokenizer
+        from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizerV1
     except ModuleNotFoundError as error:
         if error.name != "tokenizers":
             raise
         raise ImportError("Python tokenization requires tokenizers. Run 'pip install tokenizers'.") from error
-    return Tokenizer
+    try:
+        import_module("tokenizers")
+    except ModuleNotFoundError as error:
+        if error.name != "tokenizers":
+            raise
+        raise ImportError("Python tokenization requires tokenizers. Run 'pip install tokenizers'.") from error
+    return HuggingFaceTokenizerV1
 
 
 def anthropic() -> HuggingFace:

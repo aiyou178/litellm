@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Coroutine, Iterable
 from typing import TYPE_CHECKING, Final, Literal, TypedDict
 
-import httpx
+import httpx2 as httpx
 from openai import AsyncAzureOpenAI, AzureOpenAI
 from openai.types.shared_params.metadata import Metadata
 from typing_extensions import overload

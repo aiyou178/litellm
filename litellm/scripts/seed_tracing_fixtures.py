@@ -22,7 +22,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import uuid4
 
-import httpx
+import httpx2 as httpx
 from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter
 
 from litellm.integrations.clickhouse.spend_log_types import SpendLogRecord

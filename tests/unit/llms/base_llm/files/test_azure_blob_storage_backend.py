@@ -3,6 +3,7 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx2 as httpx
 import pytest
 from azure.core.exceptions import ResourceNotFoundError
 
@@ -330,8 +331,6 @@ async def test_delete_file_with_azure_ad_deletes_the_blob_the_stored_url_names(m
 
 
 async def _delete_outcome(status_code: int) -> str:
-    import httpx
-
     request = httpx.Request("DELETE", "https://test-account.blob.core.windows.net/test-container/pages/a.html")
     failure = httpx.HTTPStatusError("failed", request=request, response=httpx.Response(status_code, request=request))
     client = AsyncMock()

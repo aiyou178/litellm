@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final, Union
 
-import httpx
+import httpx2 as httpx
 import openai
 from pydantic import BaseModel, TypeAdapter
 

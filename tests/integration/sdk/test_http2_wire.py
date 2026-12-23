@@ -22,10 +22,10 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-import httpcore
-import httpcore._async.http2
-import httpcore._sync.http2
-import httpx
+import httpcore2
+import httpcore2._async.http2
+import httpcore2._sync.http2
+import httpx2 as httpx
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -35,7 +35,6 @@ from h2.config import H2Configuration
 from h2.connection import H2Connection
 from h2.errors import ErrorCodes
 from h2.events import PingAckReceived, StreamEnded
-from httpx._config import DEFAULT_LIMITS
 from hypercorn.asyncio import (
     serve,  # pyright: ignore[reportUnknownVariableType]  # hypercorn's serve signature passes through untyped worker hooks
 )
@@ -780,8 +779,8 @@ def test_vertex_search_sends_again_a_search_the_server_resets_after_a_graceful_g
 def stock_http2_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from litellm.llms.custom_httpx.http2_graceful_goaway import drain_http2_connections_on_graceful_goaway
 
-    monkeypatch.setattr(httpcore._async.http2, "AsyncHTTP2Connection", httpcore.AsyncHTTP2Connection)
-    monkeypatch.setattr(httpcore._sync.http2, "HTTP2Connection", httpcore.HTTP2Connection)
+    monkeypatch.setattr(httpcore2._async.http2, "AsyncHTTP2Connection", httpcore2.AsyncHTTP2Connection)
+    monkeypatch.setattr(httpcore2._sync.http2, "HTTP2Connection", httpcore2.HTTP2Connection)
     drain_http2_connections_on_graceful_goaway.cache_clear()
     yield
     drain_http2_connections_on_graceful_goaway.cache_clear()
@@ -831,7 +830,7 @@ def test_vertex_search_keeps_its_http2_connection_across_an_idle_gap(
     import litellm
     from litellm.constants import AIOHTTP_KEEPALIVE_TIMEOUT
 
-    idle_gap: Final = DEFAULT_LIMITS.keepalive_expiry + 1
+    idle_gap: Final = httpx.Limits().keepalive_expiry + 1
     assert idle_gap < AIOHTTP_KEEPALIVE_TIMEOUT
     _trust_peer_without_global_http2(monkeypatch, http2_tls_peer)
     monkeypatch.setattr(litellm, "force_ipv4", force_ipv4)

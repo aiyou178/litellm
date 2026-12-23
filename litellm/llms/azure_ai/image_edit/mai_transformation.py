@@ -1,11 +1,11 @@
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final
 
-import httpx
-from httpx._types import RequestFiles
+import httpx2 as httpx
 
 from litellm.exceptions import UnsupportedParamsError
 from litellm.litellm_core_utils.core_helpers import json_contains, require_get, set_item
+from litellm.litellm_core_utils.httpx2_compat import RequestFiles
 from litellm.litellm_core_utils.llm_response_utils.convert_dict_to_response import decoded_json
 from litellm.llms.azure_ai.common_utils import (
     AzureFoundryModelInfo,

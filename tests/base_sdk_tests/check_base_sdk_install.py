@@ -18,8 +18,8 @@ from importlib.metadata import PackageNotFoundError, packages_distributions, req
 from itertools import chain
 from typing import Final
 
-EXTRAS_ONLY_MODULES = ("fastapi", "uvicorn", "keyring", "mcp", "mcp_types", "httpx2", "httpcore2")
-SDK_DISTRIBUTIONS: Final = frozenset({"litellm", "litellm-core"})
+EXTRAS_ONLY_MODULES = ("fastapi", "uvicorn", "keyring", "mcp", "mcp_types", "httpx", "httpcore")
+SDK_DISTRIBUTIONS: Final = frozenset({"aiyou-litellm", "litellm", "litellm-core"})
 REQUIREMENT_NAME: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 EXTRA_MARKER: Final = re.compile(r";.*\bextra\s*==")
 
@@ -49,7 +49,9 @@ def _base_closure(pending: frozenset[str], reached: frozenset[str] = frozenset()
     if not pending:
         return reached
     expanded: Final = reached | pending
-    return _base_closure(frozenset(chain.from_iterable(_base_requirements(name) for name in pending)) - expanded, expanded)
+    return _base_closure(
+        frozenset(chain.from_iterable(_base_requirements(name) for name in pending)) - expanded, expanded
+    )
 
 
 def check_environment_is_base_only() -> str:
@@ -82,7 +84,7 @@ def check_import() -> str:
     distributions = tuple(
         distribution.metadata["Name"]
         for distribution in installed_distributions()
-        if distribution.metadata["Name"] in ("litellm", "litellm-core")
+        if distribution.metadata["Name"] in SDK_DISTRIBUTIONS
     )
     _require(len(distributions) == 1, f"expected one SDK distribution, found {distributions}")
     distribution = distributions[0]
@@ -199,7 +201,8 @@ def check_tokenizer_dependencies() -> str:
         _require(isinstance(HuggingFaceTokenizer(native), HuggingFace), "runtime alias rejects native tokenizers")
     if importlib.util.find_spec("tokenizers") is not None:
         python_tokenizer = tokenizer.from_str(claude_json_str)
-        _require(bool(python_tokenizer.encode("hello").ids), "Python tokenizer returned no tokens")
+        encoded = python_tokenizer.encode("hello")
+        _require(bool(encoded.ids if hasattr(encoded, "ids") else encoded), "Python tokenizer returned no tokens")
         _require(isinstance(python_tokenizer, HuggingFace), "runtime alias rejects Python tokenizers")
         return "installed Python tokenizer and available native tokenizer work"
     try:
@@ -220,8 +223,12 @@ def check_bedrock_credential_resolution() -> str:
     if importlib.util.find_spec("boto3") is None:
         try:
             BaseAWSLLM()._sign_request(
-                service_name="bedrock", headers={}, optional_params={"aws_region_name": "us-east-1"},
-                request_data={}, api_base="https://bedrock-runtime.us-east-1.amazonaws.com", api_key="",
+                service_name="bedrock",
+                headers={},
+                optional_params={"aws_region_name": "us-east-1"},
+                request_data={},
+                api_base="https://bedrock-runtime.us-east-1.amazonaws.com",
+                api_key="",
             )
         except ImportError as error:
             _require("pip install boto3" in str(error), f"missing installation guidance: {error}")

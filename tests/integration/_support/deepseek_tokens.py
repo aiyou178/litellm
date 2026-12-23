@@ -17,7 +17,7 @@ def _deepseek_tokenizer() -> Tokenizer:
 
 
 def deepseek_tokens(text: str) -> int:
-    return len(_deepseek_tokenizer().encode(text).ids)
+    return len(_deepseek_tokenizer().compile().encode(text).ids)
 
 
 def cl100k_tokens(text: str) -> int:

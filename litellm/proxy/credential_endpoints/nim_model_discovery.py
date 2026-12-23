@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from typing import Annotated, Final, Literal, Protocol
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2 as httpx
 from fastapi import APIRouter, Depends, HTTPException
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel, ConfigDict, SecretStr, TypeAdapter, ValidationError

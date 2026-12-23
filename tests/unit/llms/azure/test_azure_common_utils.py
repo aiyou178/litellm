@@ -2399,6 +2399,8 @@ async def test_async_azure_ad_token_provider_reaches_azure_as_bearer_token(
 
 
 def test_oidc_token_exchange_closes_its_own_http_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx2 as httpx
+
     class TokenEndpoint(httpx.BaseTransport):
         def __init__(self) -> None:
             self.closed = False
@@ -2427,6 +2429,8 @@ def test_oidc_token_exchange_closes_its_own_http_client(monkeypatch: pytest.Monk
 
 
 def test_concurrent_oidc_callers_share_one_token_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx2 as httpx
+
     callers: Final = 8
     start: Final = threading.Barrier(callers)
     exchanges: Final = SimpleQueue[None]()
@@ -2465,6 +2469,8 @@ def test_concurrent_oidc_callers_share_one_token_exchange(monkeypatch: pytest.Mo
 
 
 def test_oidc_tokens_for_different_scopes_are_exchanged_and_cached_separately(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx2 as httpx
+
     exchanged_scopes: Final = SimpleQueue[str]()
 
     class ScopedTokenEndpoint(httpx.BaseTransport):
@@ -2498,7 +2504,7 @@ def test_evicting_an_azure_client_built_on_the_callers_session_leaves_it_open(mo
     http client it was handed, so treating the wrapper as litellm's to close would
     close the caller's shared session out from under them.
     """
-    import httpx
+    import httpx2 as httpx
 
     from litellm.caching.evicted_client_closer import EvictedClientCloser
     from litellm.caching.llm_caching_handler import LLMClientCache

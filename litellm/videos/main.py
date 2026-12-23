@@ -5,8 +5,7 @@ from collections.abc import Coroutine, Mapping
 from functools import partial
 from typing import Final, Literal, overload
 
-import httpx
-from httpx._types import FileContent
+import httpx2 as httpx
 from pydantic import TypeAdapter
 from typing_extensions import TypedDict
 
@@ -16,6 +15,7 @@ from litellm.constants import request_timeout as DEFAULT_REQUEST_TIMEOUT
 from litellm.litellm_core_utils.call_kwargs import http_client_of, logging_obj_of, optional_str
 from litellm.litellm_core_utils.core_helpers import iter_items, keyword_arguments
 from litellm.litellm_core_utils.get_llm_provider_logic import get_llm_provider
+from litellm.litellm_core_utils.httpx2_compat import FileContent
 from litellm.llms.base_llm.videos.transformation import BaseVideoConfig
 from litellm.llms.custom_httpx.llm_http_handler import BaseLLMHTTPHandler
 from litellm.main import base_llm_http_handler

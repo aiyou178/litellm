@@ -11,8 +11,7 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Protocol, SupportsFloat, SupportsIndex, TypedDict, cast
 
-import httpx
-from httpx._types import FileContent, RequestFiles
+import httpx2 as httpx
 from typing_extensions import Buffer, ReadOnly
 
 import litellm
@@ -26,6 +25,7 @@ from litellm.litellm_core_utils.core_helpers import (
     require_get,
     subscript,
 )
+from litellm.litellm_core_utils.httpx2_compat import FileContent, RequestFiles
 from litellm.litellm_core_utils.url_utils import join_api_base
 from litellm.llms.base_llm.videos.async_task_utils import unsupported_video_fields
 from litellm.llms.base_llm.videos.transformation import BaseVideoConfig

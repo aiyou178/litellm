@@ -4,6 +4,8 @@ from typing import Final
 import pytest
 import tiktoken
 from tokenizers import Tokenizer as ReferenceTokenizer
+from tokenizers import Padding
+from tokenizers import Truncation
 
 from litellm.rust_bridge import _rust
 from litellm.utils import claude_json_str
@@ -57,13 +59,25 @@ async def test_token_counter_counts_over_a_shared_tokenizer(name: str) -> None:
 @pytest.mark.asyncio
 async def test_fast_count_preserves_huggingface_configuration(configured: bool) -> None:
     reference: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
+    tokenizer_json: Final = TOKENIZER_JSON
     if configured:
-        reference.enable_truncation(max_length=3)
-        reference.enable_padding(pad_id=0, pad_token="[UNK]", length=5)
-    tokenizer: Final = _rust.Tokenizer.from_json(reference.to_str())
+        reference.truncation = Truncation(max_length=3)
+        reference.padding = Padding(pad_id=0, pad_token="[UNK]", length=5)
+        tokenizer_spec: Final = json.loads(TOKENIZER_JSON)
+        tokenizer_spec["truncation"] = {"max_length": 3, "stride": 0, "strategy": "LongestFirst", "direction": "Right"}
+        tokenizer_spec["padding"] = {
+            "strategy": {"Fixed": 5},
+            "direction": "Right",
+            "pad_to_multiple_of": None,
+            "pad_id": 0,
+            "pad_type_id": 0,
+            "pad_token": "[UNK]",
+        }
+        tokenizer_json = json.dumps(tokenizer_spec)
+    tokenizer: Final = _rust.Tokenizer.from_json(tokenizer_json)
     counter: Final = _rust.TokenCounter.from_tokenizer(tokenizer, fast=True)
     for text in ("", "Hello", "Hello World Hello World", "[BOS] Hello"):
-        expected: Final = len(reference.encode(text))
+        expected: Final = len(reference.compile().encode(text))
         assert tokenizer.count(text, fast=True) == tokenizer.count(text) == expected
         result: Final = await counter.acount_request(json.dumps({"prompt": text}).encode())
         assert result["input_tokens"] == expected

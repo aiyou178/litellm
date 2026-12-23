@@ -4,7 +4,7 @@ from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterable, Ma
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast, runtime_checkable
 
 import aiohttp
-import httpx
+import httpx2 as httpx
 from aiohttp import ClientSession, FormData
 
 import litellm

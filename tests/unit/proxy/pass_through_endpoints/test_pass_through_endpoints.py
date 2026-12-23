@@ -20,7 +20,7 @@ from typing import Final, Optional, cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
 from uuid import UUID
 
-import httpx
+import httpx2 as httpx
 import jwt
 import pytest
 import respx
@@ -14348,11 +14348,11 @@ async def test_pass_through_request_logging_failure(mock_request, mock_user_api_
 
     with (
         patch(
-            "httpx.AsyncClient.send",
+            "httpx2.AsyncClient.send",
             return_value=mock_response,
         ),
         patch(
-            "httpx.AsyncClient.request",
+            "httpx2.AsyncClient.request",
             return_value=mock_response,
         ),
     ):
@@ -14392,11 +14392,11 @@ async def test_pass_through_request_logging_failure_with_stream(mock_request, mo
 
     with (
         patch(
-            "httpx.AsyncClient.send",
+            "httpx2.AsyncClient.send",
             return_value=mock_response,
         ),
         patch(
-            "httpx.AsyncClient.request",
+            "httpx2.AsyncClient.request",
             return_value=mock_response,
         ),
     ):

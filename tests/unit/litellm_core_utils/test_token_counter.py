@@ -1564,7 +1564,7 @@ def _deepseek_token_ids(text: str) -> list[int]:
         .joinpath("deepseek_tokenizer.json")
         .read_text(encoding="utf-8")
     )
-    return deepseek_tokenizer.encode(text).ids
+    return deepseek_tokenizer.compile().encode(text).ids
 
 
 def _deepseek_token_count(text: str) -> int:

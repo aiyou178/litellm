@@ -10,6 +10,8 @@ import pytest
 @pytest.mark.parametrize(
     ("installed", "expected"),
     [
+        ({"aiyou-litellm": "1.2.4", "litellm": "1.2.3"}, "1.2.4"),
+        ({"aiyou-litellm": "1.2.4"}, "1.2.4"),
         ({"litellm": "1.2.3"}, "1.2.3"),
         ({"litellm-core": "2.3.4"}, "2.3.4"),
         ({}, "unknown"),

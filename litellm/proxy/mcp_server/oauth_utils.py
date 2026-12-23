@@ -14,8 +14,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn
 from urllib.parse import ParseResult, parse_qsl, urlencode, urlparse, urlsplit, urlunparse, urlunsplit
 
-import httpcore
-import httpx
+import httpcore2
+import httpx2 as httpx
 from fastapi import HTTPException, Request
 from starlette.types import Scope
 
@@ -166,7 +166,7 @@ async def validate_mcp_oauth_endpoint(
 _HAPPY_EYEBALLS_DELAY_SECONDS: Final = 0.25
 
 
-class _PinnedAsyncNetworkBackend(httpcore.AsyncNetworkBackend):
+class _PinnedAsyncNetworkBackend(httpcore2.AsyncNetworkBackend):
     """Dial only the pre-validated IP addresses resolved during SSRF validation."""
 
     def __init__(
@@ -174,12 +174,12 @@ class _PinnedAsyncNetworkBackend(httpcore.AsyncNetworkBackend):
         *,
         expected_host: str,
         pinned_ips: tuple[str, ...],
-        inner: httpcore.AsyncNetworkBackend | None = None,
+        inner: httpcore2.AsyncNetworkBackend | None = None,
         happy_eyeballs_delay: float = _HAPPY_EYEBALLS_DELAY_SECONDS,
     ) -> None:
         self._expected_host: Final = expected_host.lower().rstrip(".")
         self._pinned_ips: Final = pinned_ips
-        self._inner: Final = inner or httpcore.AnyIOBackend()
+        self._inner: Final = inner or httpcore2.AnyIOBackend()
         self._happy_eyeballs_delay: Final = happy_eyeballs_delay
 
     async def connect_tcp(
@@ -189,7 +189,7 @@ class _PinnedAsyncNetworkBackend(httpcore.AsyncNetworkBackend):
         timeout: float | None = None,
         local_address: str | None = None,
         socket_options: Iterable[Any] | None = None,
-    ) -> httpcore.AsyncNetworkStream:
+    ) -> httpcore2.AsyncNetworkStream:
         if host.lower().rstrip(".") != self._expected_host:
             raise SSRFError(f"Unexpected connection host '{host}' for pinned endpoint")
         if not self._pinned_ips:
@@ -205,8 +205,8 @@ class _PinnedAsyncNetworkBackend(httpcore.AsyncNetworkBackend):
 
         deadline: Final[float | None] = (time.monotonic() + timeout) if timeout is not None else None
         remaining_ips = list(self._pinned_ips)
-        pending: set[asyncio.Task[httpcore.AsyncNetworkStream]] = set()
-        winner: httpcore.AsyncNetworkStream | None = None
+        pending: set[asyncio.Task[httpcore2.AsyncNetworkStream]] = set()
+        winner: httpcore2.AsyncNetworkStream | None = None
         last_exc: Exception | None = None
 
         def _remaining_timeout() -> float | None:
@@ -262,19 +262,19 @@ class _PinnedAsyncNetworkBackend(httpcore.AsyncNetworkBackend):
             if pending:
                 results = await asyncio.gather(*pending, return_exceptions=True)
                 for result in results:
-                    if isinstance(result, httpcore.AsyncNetworkStream):
+                    if isinstance(result, httpcore2.AsyncNetworkStream):
                         await result.aclose()
 
         if last_exc is not None:
             raise last_exc
-        raise httpcore.ConnectTimeout("Timed out connecting to pinned OAuth endpoint")
+        raise httpcore2.ConnectTimeout("Timed out connecting to pinned OAuth endpoint")
 
     async def connect_unix_socket(
         self,
         path: str,
         timeout: float | None = None,
         socket_options: Iterable[Any] | None = None,
-    ) -> httpcore.AsyncNetworkStream:
+    ) -> httpcore2.AsyncNetworkStream:
         raise SSRFError("Unix domain socket connections are not allowed for pinned OAuth endpoints")
 
     async def sleep(self, seconds: float) -> None:
@@ -294,7 +294,7 @@ class _PinnedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
         local_address: str | None = None,
     ) -> None:
         super().__init__(verify=ssl_context, http2=http2, local_address=local_address)
-        self._pool = httpcore.AsyncConnectionPool(
+        self._pool = httpcore2.AsyncConnectionPool(
             ssl_context=ssl_context,
             http1=True,
             http2=http2,
@@ -314,11 +314,11 @@ class _BracketedHostURL(httpx.URL):
         return b"[" + super().raw_host + b"]"
 
 
-class _HostnameTLSStream(httpcore.AsyncNetworkStream):
+class _HostnameTLSStream(httpcore2.AsyncNetworkStream):
     """Checks TLS against the hostname when a proxied request was addressed to one of its pinned IPs."""
 
     def __init__(
-        self, inner: httpcore.AsyncNetworkStream, *, pinned_hosts: frozenset[str], expected_host: str, rename: bool
+        self, inner: httpcore2.AsyncNetworkStream, *, pinned_hosts: frozenset[str], expected_host: str, rename: bool
     ) -> None:
         self._inner: Final = inner
         self._pinned_hosts: Final = pinned_hosts
@@ -339,7 +339,7 @@ class _HostnameTLSStream(httpcore.AsyncNetworkStream):
         ssl_context: ssl.SSLContext,
         server_hostname: str | None = None,
         timeout: float | None = None,
-    ) -> httpcore.AsyncNetworkStream:
+    ) -> httpcore2.AsyncNetworkStream:
         rename: Final = self._rename and server_hostname in self._pinned_hosts
         stream: Final = await self._inner.start_tls(
             ssl_context, self._expected_host if rename else server_hostname, timeout
@@ -352,10 +352,10 @@ class _HostnameTLSStream(httpcore.AsyncNetworkStream):
         return self._inner.get_extra_info(info)
 
 
-class _HostnameTLSNetworkBackend(httpcore.AsyncNetworkBackend):
+class _HostnameTLSNetworkBackend(httpcore2.AsyncNetworkBackend):
     def __init__(
         self,
-        inner: httpcore.AsyncNetworkBackend,
+        inner: httpcore2.AsyncNetworkBackend,
         *,
         pinned_hosts: frozenset[str],
         expected_host: str,
@@ -373,7 +373,7 @@ class _HostnameTLSNetworkBackend(httpcore.AsyncNetworkBackend):
         timeout: float | None = None,
         local_address: str | None = None,
         socket_options: Iterable[Any] | None = None,
-    ) -> httpcore.AsyncNetworkStream:
+    ) -> httpcore2.AsyncNetworkStream:
         stream: Final = await self._inner.connect_tcp(
             host, port, timeout=timeout, local_address=local_address, socket_options=socket_options
         )
@@ -397,12 +397,12 @@ class _PinnedProxyTransport(httpx.AsyncBaseTransport):
     ) -> None:
         pool: Final = proxy_transport._pool
         # SOCKS reads an unbracketed IPv6 host as an address; bracketed, it would be sent as a domain name.
-        self._bracket_ipv6: Final = isinstance(pool, httpcore.AsyncHTTPProxy)
+        self._bracket_ipv6: Final = isinstance(pool, httpcore2.AsyncHTTPProxy)
         pool._network_backend = _HostnameTLSNetworkBackend(
             pool._network_backend,
             pinned_hosts=frozenset(f"[{ip}]" if ":" in ip and self._bracket_ipv6 else ip for ip in pinned_ips),
             expected_host=expected_host,
-            tls_to_proxy=isinstance(pool, httpcore.AsyncHTTPProxy) and pool._proxy_url.scheme == b"https",
+            tls_to_proxy=isinstance(pool, httpcore2.AsyncHTTPProxy) and pool._proxy_url.scheme == b"https",
         )
         self._proxy_transport: Final = proxy_transport
         self._pinned_ips: Final = tuple(sorted(pinned_ips, key=lambda ip: ":" in ip))

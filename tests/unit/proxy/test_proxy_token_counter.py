@@ -22,7 +22,7 @@ from typing import Final, NoReturn
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import anyio
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 import tiktoken
@@ -30,8 +30,6 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
-from tokenizers.pre_tokenizers import Whitespace
-from tokenizers.processors import TemplateProcessing
 
 load_dotenv()
 
@@ -3895,14 +3893,16 @@ async def _until_finished(tasks: tuple[asyncio.Future[str], ...], count: int) ->
         await finished
 
 
+class _PanickingHuggingFaceTokenizer:
+    def encode(self, sequence: str, /) -> list[int]:
+        raise RuntimeError("panic while encoding")
+
+    def encode_batch_fast(self, input: Sequence[str], /) -> list[list[int]]:
+        raise RuntimeError("panic while encoding")
+
+
 def _tokenizer_that_panics_while_encoding() -> SelectTokenizerResponse:
-    template: Final = Tokenizer(WordLevel({"[UNK]": 0, "<s>": 1}, unk_token="[UNK]"))
-    template.pre_tokenizer = Whitespace()
-    template.post_processor = TemplateProcessing(single="<s> $A", special_tokens=[("<s>", 1)])
-    spec: Final = json.loads(template.to_str())
-    return litellm.utils.create_tokenizer(
-        json.dumps({**spec, "post_processor": {**spec["post_processor"], "special_tokens": {}}})
-    )
+    return {"type": "huggingface_tokenizer", "tokenizer": _PanickingHuggingFaceTokenizer()}
 
 
 def test_hanging_tokenizer_download_answers_the_provider_error_after_the_wait_with_one_download_while_it_runs(

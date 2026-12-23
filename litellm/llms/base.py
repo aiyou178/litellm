@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from types import TracebackType
 from typing import TYPE_CHECKING, Union
 
-import httpx
+import httpx2 as httpx
 
 import litellm
 

@@ -34,8 +34,8 @@ from dataclasses import dataclass, field
 from typing import Annotated, Final, Literal
 from weakref import WeakValueDictionary
 
-import httpx
 import httpx2
+import httpx2 as httpx
 from pydantic import ConfigDict, Field, SecretStr, TypeAdapter, ValidationError
 from typing_extensions import assert_never
 
@@ -143,7 +143,7 @@ async def post_client_credentials_grant(
             data=form,
             follow_redirects=should_follow_mcp_oauth_redirects(),
         )
-    except httpx.HTTPStatusError as status_err:
+    except (httpx.HTTPStatusError, httpx2.HTTPStatusError) as status_err:
         status_code: Final = status_err.response.status_code
         verbose_logger.warning(
             "OAuth2 client_credentials token request denied:\n  upstream exchange: %s",

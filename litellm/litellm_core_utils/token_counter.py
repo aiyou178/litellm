@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Final, Literal, Protocol, TypeAlias, cast
 
 import anyio
 import anyio.lowlevel
-import httpx
+import httpx2 as httpx
 import tiktoken
 from pydantic import BaseModel, TypeAdapter
 from tiktoken.model import MODEL_TO_ENCODING
@@ -1433,6 +1433,10 @@ def _resolve_exact_count(
         return _ExactCount(default_encoding, _get_tiktoken_count_function(encode_length))
     if tokenizer_json["type"] == "huggingface_tokenizer":
         tokenizer: Final[HuggingFace] = tokenizer_json["tokenizer"]
+        if not hasattr(tokenizer, "encode_batch_fast"):
+            from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizerV1
+
+            tokenizer = HuggingFaceTokenizerV1(tokenizer)
 
         def count_tokens(text: str) -> int:
             if isinstance(tokenizer, HuggingFaceTokenizer):

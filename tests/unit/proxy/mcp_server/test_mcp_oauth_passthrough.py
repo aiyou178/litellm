@@ -12,6 +12,7 @@ import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
+import httpx2
 import pytest
 from fastapi import HTTPException, Request
 
@@ -377,7 +378,8 @@ async def test_oauth_metadata_cache_expired_entry_is_refetched():
 
 
 @pytest.mark.asyncio
-async def test_oauth_protected_resource_passthrough_network_error_returns_502():
+@pytest.mark.parametrize("connect_error", (httpx.ConnectError, httpx2.ConnectError))
+async def test_oauth_protected_resource_passthrough_network_error_returns_502(connect_error: type[Exception]):
     from litellm.proxy.mcp_server.mcp_server_manager import (
         global_mcp_server_manager,
     )
@@ -397,7 +399,7 @@ async def test_oauth_protected_resource_passthrough_network_error_returns_502():
     global_mcp_server_manager.registry[passthrough_server.server_id] = passthrough_server
 
     mock_client = MagicMock()
-    mock_client.get = AsyncMock(side_effect=httpx.ConnectError("boom"))
+    mock_client.get = AsyncMock(side_effect=connect_error("boom"))
 
     with patch.object(discoverable_endpoints, "get_async_httpx_client", return_value=mock_client):
         with pytest.raises(HTTPException) as exc_info:

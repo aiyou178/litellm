@@ -158,9 +158,7 @@ async def test_discovery_accepts_only_endpoints_the_outbound_policy_allows(sourc
 
     manager = MCPServerManager()
     async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
-        with patch(
-            "litellm.proxy.mcp_server.mcp_server_manager.get_async_httpx_client", return_value=client
-        ):
+        with patch("litellm.proxy.mcp_server.mcp_server_manager.get_async_httpx_client", return_value=client):
             row = LiteLLM_MCPServerTable(
                 server_id="provider",
                 server_name="provider",
@@ -1864,7 +1862,7 @@ class TestMCPServerManager:
 
         with (
             patch.object(manager, "_descovery_metadata", new=AsyncMock(return_value=None)),
-            pytest.raises(ValueError) as exc_info,
+            pytest.raises(ValueError, match="oauth2_flow") as exc_info,
         ):
             await manager.load_servers_from_config(self._oauth2_config())
 
@@ -1877,7 +1875,7 @@ class TestMCPServerManager:
 
         with (
             patch.object(manager, "_descovery_metadata", new=AsyncMock(return_value=None)),
-            pytest.raises(ValueError) as exc_info,
+            pytest.raises(ValueError, match="got 'm2m'") as exc_info,
         ):
             await manager.load_servers_from_config(self._oauth2_config(oauth2_flow="m2m"))
 
@@ -2168,7 +2166,7 @@ class TestMCPServerManager:
 
         with (
             patch.object(manager, "_descovery_metadata", new=AsyncMock(return_value=None)),
-            pytest.raises(ValueError, match="per_server_oauth_discovery.*must be a boolean"),
+            pytest.raises(ValueError, match=r"per_server_oauth_discovery.*must be a boolean"),
         ):
             await manager.load_servers_from_config(
                 self._oauth2_config(oauth2_flow="authorization_code", per_server_oauth_discovery="yes")
@@ -2180,7 +2178,7 @@ class TestMCPServerManager:
 
         with (
             patch.object(manager, "_descovery_metadata", new=AsyncMock(return_value=None)),
-            pytest.raises(ValueError) as exc_info,
+            pytest.raises(ValueError, match="dcr_bridge is only supported") as exc_info,
         ):
             await manager.load_servers_from_config(
                 self._oauth2_config(oauth2_flow="authorization_code", dcr_bridge=True)
@@ -2194,7 +2192,7 @@ class TestMCPServerManager:
 
         with (
             patch.object(manager, "_descovery_metadata", new=AsyncMock(return_value=None)),
-            pytest.raises(ValueError) as exc_info,
+            pytest.raises(ValueError, match="must be a boolean") as exc_info,
         ):
             await manager.load_servers_from_config(
                 self._client_forwarded_config(MCPAuth.true_passthrough, dcr_bridge="yes")
@@ -5218,7 +5216,10 @@ class TestMCPServerManager:
         def build_response(url: str, **kwargs):
             mock_response = MagicMock()
             mock_response.is_redirect = False
-            if urlparse(url).path == expected_path and kwargs.get("headers", {}).get("Host") == "login.microsoftonline.com":
+            if (
+                urlparse(url).path == expected_path
+                and kwargs.get("headers", {}).get("Host") == "login.microsoftonline.com"
+            ):
                 mock_response.json.return_value = {
                     "authorization_endpoint": "https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/authorize",
                     "token_endpoint": "https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token",
@@ -7067,7 +7068,7 @@ class TestMCPServerManager:
     def test_resolve_mcp_server_for_tool_call_raises_when_not_found(self):
         """ValueError is raised when no resolution path finds the tool."""
         manager = MCPServerManager()
-        with pytest.raises(ValueError, match="Tool .* not found"):
+        with pytest.raises(ValueError, match=r"Tool .* not found"):
             manager._resolve_mcp_server_for_tool_call("nonexistent", "ghost_tool")
 
     def test_resolve_mcp_server_for_tool_call_unscoped_cached_tool_still_fails(self):
@@ -7309,8 +7310,13 @@ class TestMCPServerManager:
         for verdict in (True, False):
 
             class _Provider:
+                def __init__(self, verdict):
+                    self.verdict = verdict
+
                 async def has_user_token(self, subject, spec):
-                    return verdict
+                    return self.verdict
+
+            manager = MCPServerManager(cred_provider=_Provider(verdict))
 
             manager = MCPServerManager(cred_provider=_Provider())
             server = MCPServer(
@@ -12610,7 +12616,7 @@ class TestMCPToolsListAuthSurfacing:
         one raised during the fetch: MCPUpstreamAuthError with the upstream's own challenge. Before
         the shared choice-point it classified into a challenge-less fault, so single-server routes
         answered 401 without the WWW-Authenticate the client needs to start the OAuth flow."""
-        import httpx
+        import httpx2 as httpx
 
         from litellm.proxy.mcp_server.exceptions import (
             MCPUpstreamAuthError,
@@ -12642,7 +12648,7 @@ class TestMCPToolsListAuthSurfacing:
         """The dcr_bridge challenge suppression must hold on the generic arm too, not only when the
         fetch itself raised MCPUpstreamAuthError: a bridge client following the upstream challenge
         would fail the RFC 9728 resource match against the gateway URL it dialed."""
-        import httpx
+        import httpx2 as httpx
 
         from litellm.proxy.mcp_server.exceptions import (
             MCPUpstreamAuthError,
@@ -17184,7 +17190,6 @@ def _pin_listing_clock(monkeypatch: pytest.MonkeyPatch, seconds_per_read: float 
 
 
 from mcp.types import JSONRPCMessage, ListPromptsResult, ListResourcesResult, ListResourceTemplatesResult
-from pydantic import TypeAdapter
 
 _JSONRPC_ADAPTER = TypeAdapter(JSONRPCMessage)
 
@@ -20654,13 +20659,13 @@ async def test_catalog_changed_openapi_handler_never_dispatches(monkeypatch, tmp
             )
         ]
         await asyncio.create_task(manager.reload_servers_from_database())
+        if dispatch == "managed":
+            call = manager._call_openapi_tool_handler(admitted, "echo", {})
+        else:
+            call = operations._handle_local_mcp_tool(add_server_prefix_to_name("echo", get_server_prefix(admitted)), {})
+
         with pytest.raises(HTTPException) as exc:
-            if dispatch == "managed":
-                await manager._call_openapi_tool_handler(admitted, "echo", {})
-            else:
-                await operations._handle_local_mcp_tool(
-                    add_server_prefix_to_name("echo", get_server_prefix(admitted)), {}
-                )
+            await call
         assert exc.value.status_code == 503
         assert destination.call_count == 0
 
@@ -24169,6 +24174,8 @@ async def test_a_profile_token_failure_reports_none_or_the_cred_error_tag(outcom
     failure: Final = await MCPServerManager(cred_provider=_Provider()).profile_token_failure(server, None)
 
     assert failure == expected
+
+
 @pytest.mark.asyncio
 async def test_dashboard_admin_saved_oauth_endpoints_trusted_without_promoting_legacy_or_submitted_rows():
     from types import SimpleNamespace

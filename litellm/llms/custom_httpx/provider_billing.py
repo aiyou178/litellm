@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Final, TypeAlias
 
-import httpx
+import httpx2 as httpx
 
 from litellm.constants import PROVIDER_BILLING_TIMEOUT_SECONDS
 from litellm.exceptions import Timeout

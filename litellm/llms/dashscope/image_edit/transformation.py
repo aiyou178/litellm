@@ -1,13 +1,13 @@
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final
 
-import httpx
-from httpx._types import RequestFiles
+import httpx2 as httpx
 from pydantic import TypeAdapter
 from typing_extensions import override
 
 import litellm
 from litellm.images.utils import image_to_data_url
+from litellm.litellm_core_utils.httpx2_compat import RequestFiles
 from litellm.llms.base_llm.image_edit.transformation import BaseImageEditConfig
 from litellm.llms.dashscope.common_utils import (
     DASHSCOPE_CHAT_COMPATIBLE_PATH,

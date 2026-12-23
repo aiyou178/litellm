@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from types import MappingProxyType
 from typing import Final, TypeAlias
 
-import httpx
+import httpx2 as httpx
 from pydantic import ConfigDict, Field, FiniteFloat, ValidationError
 
 from litellm.constants import GCP_BILLING_BIGQUERY_DEFAULT_ENDPOINT, GCP_BILLING_QUERY_TIMEOUT_MS

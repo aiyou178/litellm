@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import ClassVar, Final, Protocol, TypeAlias
 from urllib.parse import quote, urlencode
 
-import httpx
+import httpx2 as httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from litellm._logging import verbose_logger

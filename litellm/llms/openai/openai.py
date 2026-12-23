@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Callable, Collection, Coroutine, Iter
 from functools import cache
 from typing import TYPE_CHECKING, Final, Literal, cast
 
-import httpx
+import httpx2 as httpx
 
 if TYPE_CHECKING:
     from aiohttp import ClientSession

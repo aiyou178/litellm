@@ -9,7 +9,7 @@ from contextlib import closing
 from types import MappingProxyType
 from typing import Final, Literal, NamedTuple, NoReturn, TypeVar, cast, overload
 
-import httpx
+import httpx2 as httpx
 from aiohttp import ClientSession
 from openai import DEFAULT_TIMEOUT, APIError, AsyncAzureOpenAI, AsyncOpenAI, AzureOpenAI, OpenAI
 from pydantic import ConfigDict, TypeAdapter, with_config

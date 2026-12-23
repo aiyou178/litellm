@@ -6,7 +6,7 @@ from itertools import chain
 from typing import Final, Literal, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 import responses
@@ -3198,7 +3198,7 @@ def _service_account_credentials() -> str:
 async def test_a_private_extensionless_gs_image_before_the_mark_is_typed_with_the_request_credentials(
     use_async: bool,
 ) -> None:
-    with responses.RequestsMock() as google_auth, respx.mock(using="httpcore") as gcs:
+    with responses.RequestsMock() as google_auth, respx.mock(using="httpx2") as gcs:
         google_auth.add(
             responses.POST,
             "https://oauth2.googleapis.com/token",
@@ -3241,7 +3241,7 @@ async def test_an_async_gemini_cache_types_an_extensionless_gs_image_off_the_eve
         lookups_on_the_loop.append(_runs_on_an_event_loop())
         return httpx.Response(200, json={"contentType": "image/png"})
 
-    with respx.mock(using="httpcore") as gcs:
+    with respx.mock(using="httpx2") as gcs:
         gcs.get(**_PRIVATE_BUTTON_METADATA).mock(side_effect=serve_metadata)
         (_, _, cache_name), _ = await _vertex_cache_check(
             _conversation_cached_through_notes(

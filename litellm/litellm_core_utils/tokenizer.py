@@ -22,6 +22,8 @@ import tiktoken
 if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
+    from tokenizers import CompiledTokenizer as PythonCompiledTokenizer
+    from tokenizers import Encoding as PythonEncoding
     from tokenizers import Tokenizer as PythonHuggingFaceTokenizer
 
     from litellm.rust_bridge._rust import HuggingFaceEncoding
@@ -232,26 +234,34 @@ class HuggingFaceTokenizer:
     _native: NativeTokenizer
 
     @staticmethod
-    def from_str(json: str) -> HuggingFaceTokenizer:
+    def from_str(json: str) -> HuggingFaceTokenizer | HuggingFaceTokenizerV1:
         from litellm.rust_bridge._rust import Tokenizer as NativeTokenizer
 
-        return HuggingFaceTokenizer(NativeTokenizer.from_json(json))
+        try:
+            return HuggingFaceTokenizer(NativeTokenizer.from_json(json))
+        except ValueError:
+            return HuggingFaceTokenizerV1.from_str(json)
 
     from_json = from_str
 
     @staticmethod
-    def from_buffer(buffer: bytes) -> HuggingFaceTokenizer:
+    def from_buffer(buffer: bytes) -> HuggingFaceTokenizer | HuggingFaceTokenizerV1:
         return HuggingFaceTokenizer.from_str(buffer.decode("utf-8"))
 
     @staticmethod
-    def from_file(path: str) -> HuggingFaceTokenizer:
+    def from_file(path: str) -> HuggingFaceTokenizer | HuggingFaceTokenizerV1:
         return HuggingFaceTokenizer.from_str(Path(path).read_text(encoding="utf-8"))
 
     @staticmethod
-    def from_pretrained(identifier: str, revision: str = "main", token: str | None = None) -> HuggingFaceTokenizer:
+    def from_pretrained(
+        identifier: str, revision: str = "main", token: str | None = None
+    ) -> HuggingFaceTokenizer | HuggingFaceTokenizerV1:
         from litellm.rust_bridge._rust import Tokenizer as NativeTokenizer
 
-        return HuggingFaceTokenizer(NativeTokenizer.from_pretrained(identifier, revision=revision, token=token))
+        try:
+            return HuggingFaceTokenizer(NativeTokenizer.from_pretrained(identifier, revision=revision, token=token))
+        except ValueError:
+            return HuggingFaceTokenizerV1.from_pretrained(identifier, revision=revision, token=token)
 
     def to_str(self, pretty: bool = False) -> str:
         return self._native.to_json(pretty)
@@ -272,10 +282,14 @@ class HuggingFaceTokenizer:
         return self._native.id_to_token(id)
 
     def get_vocab(self, with_added_tokens: bool = True) -> dict[str, int]:  # mutable-ok: [LIT001] SDK return type
-        return self._native.get_vocab(with_added_tokens)
+        vocab = self._native.get_vocab(with_added_tokens)
+        if with_added_tokens:
+            return vocab
+        added_token_ids = {token_id for token_id, _ in self._native.added_tokens_decoder()}
+        return {token: token_id for token, token_id in vocab.items() if token_id not in added_token_ids}
 
     def get_vocab_size(self, with_added_tokens: bool = True) -> int:
-        return self._native.get_vocab_size(with_added_tokens)
+        return len(self.get_vocab(with_added_tokens))
 
     def get_added_tokens_decoder(self) -> dict[int, _AddedToken]:  # mutable-ok: [LIT001] SDK return type
         try:
@@ -359,7 +373,7 @@ class HuggingFaceTokenizer:
     ) -> list[str]:  # mutable-ok: [LIT001] SDK return type
         return [self.decode(ids, skip_special_tokens=skip_special_tokens) for ids in sequences]
 
-    def __reduce__(self) -> tuple[Callable[[str], HuggingFaceTokenizer], tuple[str]]:
+    def __reduce__(self) -> tuple[Callable[[str], HuggingFaceTokenizer | HuggingFaceTokenizerV1], tuple[str]]:
         return (HuggingFaceTokenizer.from_str, (self.to_str(),))
 
 
@@ -375,10 +389,15 @@ def _batch_input(
     return (item[0], item[1])
 
 
+def _v1_batch_input(item: HuggingFaceBatchInput) -> str | Sequence[str]:
+    if isinstance(item, str):
+        return item
+    if all(isinstance(value, str) for value in item):
+        return tuple(value for value in item if isinstance(value, str))
+    raise TypeError("tokenizers 1.0 requires text or a pair of texts")
+
+
 Encoding: TypeAlias = tiktoken.Encoding | OpenAIEncoding
-if TYPE_CHECKING:
-    HuggingFace: TypeAlias = PythonHuggingFaceTokenizer | HuggingFaceTokenizer
-    Tokenizer: TypeAlias = Encoding | HuggingFace
 
 
 def __getattr__(name: str) -> UnionType | type[HuggingFaceTokenizer]:
@@ -386,12 +405,13 @@ def __getattr__(name: str) -> UnionType | type[HuggingFaceTokenizer]:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     available: Final = HuggingFaceTokenizer if name == "HuggingFace" else Encoding | HuggingFaceTokenizer
     try:
+        from tokenizers import CompiledTokenizer as PythonCompiledTokenizer
         from tokenizers import Tokenizer as PythonTokenizer
     except ModuleNotFoundError as error:
         if error.name == "tokenizers":
             return available
         raise
-    return available | PythonTokenizer
+    return available | HuggingFaceTokenizerV1 | PythonTokenizer | PythonCompiledTokenizer
 
 
 class _AddedToken(Protocol):
@@ -430,3 +450,119 @@ def strip_special_tokens(tokenizer: object, tokens: Sequence[int]) -> Sequence[i
         return tokens
     special_ids: Final = frozenset(token_id for token_id, token in added.items() if token.special)
     return tuple(token for token in tokens if token not in special_ids)
+
+
+class HuggingFaceTokenizerV1:
+    """A read-only facade for the tokenizers 1.0 editable/compiled split."""
+
+    _tokenizer: PythonHuggingFaceTokenizer
+    _compiled: PythonCompiledTokenizer
+
+    def __init__(self, tokenizer: PythonHuggingFaceTokenizer) -> None:
+        self._tokenizer = tokenizer
+        self._compiled = tokenizer.compile()
+
+    @classmethod
+    def from_str(cls, json: str) -> HuggingFaceTokenizerV1:
+        from tokenizers import Tokenizer
+
+        return cls(Tokenizer.from_str(json))
+
+    from_json = from_str
+
+    @classmethod
+    def from_buffer(cls, buffer: bytes) -> HuggingFaceTokenizerV1:
+        return cls.from_str(buffer.decode("utf-8"))
+
+    @classmethod
+    def from_file(cls, path: str) -> HuggingFaceTokenizerV1:
+        return cls.from_str(Path(path).read_text(encoding="utf-8"))
+
+    @classmethod
+    def from_pretrained(
+        cls, identifier: str, revision: str = "main", token: str | None = None
+    ) -> HuggingFaceTokenizerV1:
+        from tokenizers import Tokenizer
+
+        return cls(Tokenizer.from_pretrained(identifier, revision=revision, token=token))
+
+    def to_str(self, pretty: bool = False) -> str:
+        return self._tokenizer.to_str(pretty)
+
+    def save(self, path: str, pretty: bool = True) -> None:
+        self._tokenizer.save(path, pretty)
+
+    @property
+    def padding(self) -> object | None:
+        return self._tokenizer.padding
+
+    @property
+    def truncation(self) -> object | None:
+        return self._tokenizer.truncation
+
+    def encode(
+        self,
+        sequence: HuggingFaceInput,
+        pair: HuggingFaceInput | None = None,
+        is_pretokenized: bool = False,
+        add_special_tokens: bool = True,
+    ) -> PythonEncoding:
+        if is_pretokenized:
+            raise TypeError("tokenizers 1.0 removed is_pretokenized")
+        tokenizers_input: Final[str | Sequence[str]] = _v1_batch_input(sequence if pair is None else (sequence, pair))
+        return self._compiled.encode(tokenizers_input, add_special_tokens=add_special_tokens)
+
+    def encode_batch(
+        self,
+        input: Sequence[HuggingFaceBatchInput],
+        is_pretokenized: bool = False,
+        add_special_tokens: bool = True,
+    ) -> list[PythonEncoding]:
+        if is_pretokenized:
+            raise TypeError("tokenizers 1.0 removed is_pretokenized")
+        return self._compiled.encode_batch(
+            tuple(_v1_batch_input(item) for item in input), add_special_tokens=add_special_tokens
+        )
+
+    def encode_batch_fast(
+        self,
+        input: Sequence[HuggingFaceBatchInput],
+        is_pretokenized: bool = False,
+        add_special_tokens: bool = True,
+    ) -> list[PythonEncoding]:
+        return self.encode_batch(input, is_pretokenized, add_special_tokens)
+
+    def decode(self, ids: Sequence[int], skip_special_tokens: bool = True) -> str:
+        return self._compiled.decode(ids, skip_special_tokens=skip_special_tokens)
+
+    def decode_batch(self, sequences: Sequence[Sequence[int]], skip_special_tokens: bool = True) -> list[str]:
+        return [self.decode(ids, skip_special_tokens=skip_special_tokens) for ids in sequences]
+
+    def token_to_id(self, token: str) -> int | None:
+        return self._compiled.token_to_id(token)
+
+    def id_to_token(self, token_id: int) -> str | None:
+        return self._compiled.id_to_token(token_id)
+
+    def get_vocab(self, with_added_tokens: bool = True) -> dict[str, int]:
+        vocab = dict(self._compiled.get_vocab())
+        if with_added_tokens:
+            return vocab
+        added_token_ids = frozenset(self._compiled.added_tokens)
+        return {token: token_id for token, token_id in vocab.items() if token_id not in added_token_ids}
+
+    def get_vocab_size(self, with_added_tokens: bool = True) -> int:
+        return len(self.get_vocab(with_added_tokens))
+
+    def get_added_tokens_decoder(self) -> Mapping[int, _AddedToken]:
+        return self._compiled.added_tokens
+
+    def num_special_tokens_to_add(self, is_pair: bool) -> int:
+        return 0 if is_pair else len(self._compiled.added_tokens)
+
+
+if TYPE_CHECKING:
+    HuggingFace: TypeAlias = (
+        HuggingFaceTokenizer | HuggingFaceTokenizerV1 | PythonHuggingFaceTokenizer | PythonCompiledTokenizer
+    )
+    Tokenizer: TypeAlias = Encoding | HuggingFace

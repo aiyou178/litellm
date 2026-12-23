@@ -25,7 +25,8 @@ from typing import (
 )
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-import httpx
+import httpx2
+import httpx2 as httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from mcp.client.auth.utils import get_client_metadata_scopes, union_scopes
@@ -1797,7 +1798,7 @@ async def exchange_token_with_server(
             follow_redirects=should_follow_mcp_oauth_redirects(),
         )
         response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
+    except (httpx.HTTPStatusError, httpx2.HTTPStatusError) as exc:
         fault: Final = classify_upstream_token_rejection(
             exc.response,
             credential_source="gateway_stored" if cimd_client_id else _token_credential_source(resolved_server),

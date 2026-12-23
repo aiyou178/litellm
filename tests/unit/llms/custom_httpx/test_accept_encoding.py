@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Final, TypeVar
 
-import httpx._client
 import pytest
 
 import litellm
@@ -162,7 +161,7 @@ def test_the_header_offers_every_encoding_httpx_offers_but_zstd() -> None:
 def test_an_httpx_without_its_accept_encoding_constant_falls_back_to_gzip_and_deflate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delattr(httpx._client, "ACCEPT_ENCODING")
+    monkeypatch.delattr("httpx2._client.ACCEPT_ENCODING")
 
     assert httpx_accept_encoding() == "gzip, deflate"
 

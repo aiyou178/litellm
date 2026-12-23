@@ -86,6 +86,7 @@ sys.addaudithook(reject_network)
 import litellm
 from litellm.rust_bridge.tokenizer import get_encoding
 import tiktoken
+from tokenizers import Padding
 from tokenizers import Tokenizer
 assert isinstance(litellm.encoding, tiktoken.Encoding)
 for name in ("cl100k_base", "o200k_base", "o200k_harmony", "p50k_base", "p50k_edit"):
@@ -95,9 +96,9 @@ for name in ("cl100k_base", "o200k_base", "o200k_harmony", "p50k_base", "p50k_ed
 ids = litellm.encode(text="hello world")
 assert litellm.decode(tokens=ids) == "hello world"
 assert litellm.token_counter(model=None, text="hello world") == len(ids)
-custom = litellm.create_tokenizer(sys.argv[2])
-assert isinstance(custom["tokenizer"], Tokenizer)
-custom["tokenizer"].enable_padding(pad_id=0, pad_token="[UNK]")
+reference = Tokenizer.from_str(sys.argv[2])
+reference.padding = Padding(pad_id=0, pad_token="[UNK]")
+custom = litellm.create_tokenizer(reference.to_str())
 assert litellm.decode(tokens=litellm.encode(text="Hello World", custom_tokenizer=custom), custom_tokenizer=custom) == "Hello World"
 print("compatible")
 """

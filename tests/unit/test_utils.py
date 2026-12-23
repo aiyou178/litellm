@@ -26,7 +26,7 @@ from typing import Final, SupportsIndex, cast
 from unittest import mock
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
-import httpx
+import httpx2 as httpx
 import pytest
 import respx
 from openai import OpenAI
@@ -11428,18 +11428,19 @@ def test_usage_object_null_tokens():
     assert usage_obj.completion_tokens == 0
 
 
-@mock.patch("httpx.AsyncClient")
+@mock.patch("httpx2.AsyncClient")
 @mock.patch.dict(
     os.environ,
     {"SSL_VERIFY": "/certificate.pem", "SSL_CERTIFICATE": "/client.pem"},
     clear=True,
 )
-def test_async_http_handler(mock_async_client):
+def test_async_http_handler(mock_async_client, monkeypatch: pytest.MonkeyPatch):
     import ssl
 
     timeout = 120
     event_hooks = {"request": [lambda r: r]}
     concurrent_limit = 2
+    monkeypatch.setattr(litellm, "disable_aiohttp_transport", True)
 
     with mock.patch.object(AsyncHTTPHandler, "create_async_transport") as mock_create_transport:
         mock_transport = mock.MagicMock()
@@ -11458,9 +11459,9 @@ def test_async_http_handler(mock_async_client):
         assert call_args["follow_redirects"] is True
 
 
-@mock.patch("httpx.AsyncClient")
+@mock.patch("httpx2.AsyncClient")
 @mock.patch.dict(os.environ, {}, clear=True)
-def test_async_http_handler_force_ipv4(mock_async_client):
+def test_async_http_handler_force_ipv4(mock_async_client, monkeypatch: pytest.MonkeyPatch):
     """
     Test AsyncHTTPHandler when litellm.force_ipv4 is True
 
@@ -11468,10 +11469,11 @@ def test_async_http_handler_force_ipv4(mock_async_client):
     """
     import ssl
 
-    import httpx
+    import httpx2 as httpx
 
     from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler
 
+    monkeypatch.setattr(litellm, "disable_aiohttp_transport", True)
     # Set force_ipv4 to True
     litellm.force_ipv4 = True
     litellm.disable_aiohttp_transport = True

@@ -3,7 +3,7 @@ from dataclasses import replace
 from itertools import chain
 from typing import Final
 
-import httpx
+import httpx2 as httpx
 from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import assert_never
 

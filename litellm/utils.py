@@ -43,10 +43,9 @@ from pathlib import PurePath
 from types import MappingProxyType
 
 import dotenv
-import httpx
+import httpx2 as httpx
 import openai
-from httpx import Proxy
-from httpx._utils import get_environment_proxies
+from httpx2 import Proxy
 from openai.lib import _parsing, _pydantic  # pyright: ignore[reportPrivateUsage]  # OpenAI parser module is private
 from openai.types.chat.completion_create_params import ResponseFormat
 from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationError, with_config
@@ -128,6 +127,7 @@ from litellm.litellm_core_utils.get_model_cost_map import (
     fetch_registration_document,
     model_cost_inputs,
 )
+from litellm.litellm_core_utils.httpx2_compat import environment_proxy_urls
 from litellm.litellm_core_utils.model_cost_table import (
     AliasedCostEntry,
     FailedLookup,
@@ -3697,7 +3697,12 @@ def encode(model: str = "", text: str = "", custom_tokenizer: dict | None = None
             "Encoding", tokenizer_json["tokenizer"]
         )
         return openai_tokenizer.encode(text, disallowed_special=())
-    encoded: Final = tokenizer_json["tokenizer"].encode(text)
+    tokenizer: Final = tokenizer_json["tokenizer"]
+    if not hasattr(tokenizer, "encode"):
+        from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizerV1
+
+        tokenizer = HuggingFaceTokenizerV1(tokenizer)
+    encoded: Final = tokenizer.encode(text)
     return encoded.ids if hasattr(encoded, "ids") else encoded
 
 
@@ -3717,11 +3722,13 @@ def decode(
     """
     tokenizer_json: Final = custom_tokenizer or select_tokenizer(model=model)
     if tokenizer_json["type"] == "huggingface_tokenizer":
-        ids: Final = strip_special_tokens(tokenizer_json["tokenizer"], tokens) if skip_special_tokens else tokens
-        hf_tokenizer: Final = cast(  # cast-ok: [LIT006] caller's explicit type tag selects this interface
-            "HuggingFace", tokenizer_json["tokenizer"]
-        )
-        return hf_tokenizer.decode(ids, skip_special_tokens=skip_special_tokens)
+        tokenizer: Final = tokenizer_json["tokenizer"]
+        if not hasattr(tokenizer, "get_added_tokens_decoder"):
+            from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizerV1
+
+            tokenizer = HuggingFaceTokenizerV1(tokenizer)
+        ids: Final = strip_special_tokens(tokenizer, tokens) if skip_special_tokens else tokens
+        return tokenizer.decode(ids, skip_special_tokens=skip_special_tokens)
     return tokenizer_json["tokenizer"].decode(tokens)
 
 
@@ -8892,7 +8899,7 @@ def get_provider_fields(custom_llm_provider: str) -> list[ProviderField]:
 
 
 def create_proxy_transport_and_mounts():
-    proxies: Final = {key: None if url is None else Proxy(url=url) for key, url in get_environment_proxies().items()}
+    proxies: Final = {key: None if url is None else Proxy(url=url) for key, url in environment_proxy_urls().items()}
 
     sync_proxy_mounts: Final[dict[str, httpx.HTTPTransport]] = {}
     async_proxy_mounts: Final[dict[str, httpx.AsyncHTTPTransport]] = {}

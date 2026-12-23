@@ -101,7 +101,9 @@ def handle(request):
 huggingface_hub.set_client_factory(lambda: httpx.Client(transport=httpx.MockTransport(handle)))
 """
 
-HUB_TOKENIZER_SCRIPT: Final = HUB_SETUP_SCRIPT + """
+HUB_TOKENIZER_SCRIPT: Final = (
+    HUB_SETUP_SCRIPT
+    + """
 litellm.cohere_models = {"command-r-v1"}
 litellm.anthropic_models = {"claude-2"}
 custom = litellm.create_pretrained_tokenizer("Xenova/llama-3-tokenizer")
@@ -114,13 +116,19 @@ print(json.dumps({
     "requested": sorted(set(requested)),
 }))
 """
+)
 
-HUB_ROUND_TRIP_SCRIPT: Final = HUB_SETUP_SCRIPT + """
+HUB_ROUND_TRIP_SCRIPT: Final = (
+    HUB_SETUP_SCRIPT
+    + """
 tokens = litellm.encode(model="meta-llama/Llama-2-7b-chat", text=text)
 print(json.dumps({"tokens": tokens, "decoded": litellm.decode(model="meta-llama/Llama-2-7b-chat", tokens=tokens), "requested": sorted(set(requested))}))
 """
+)
 
-HUB_RETRY_DURING_EXIT_SCRIPT: Final = HUB_SETUP_SCRIPT + """
+HUB_RETRY_DURING_EXIT_SCRIPT: Final = (
+    HUB_SETUP_SCRIPT
+    + """
 import threading
 import time
 from litellm.utils import _HuggingFaceTokenizerLoadOutcomes, _return_huggingface_tokenizer
@@ -140,6 +148,7 @@ now[0] = 3600.0
 _return_huggingface_tokenizer(model, outcomes)
 print(json.dumps({"retry_reached_hub": retry_reached_hub.wait(timeout=60)}))
 """
+)
 
 
 def _word_level_tokenizer_json(
@@ -187,8 +196,10 @@ def test_token_counter_uses_the_tokenizer_of_each_model_family_and_of_a_custom_t
         "Xenova/llama-3-tokenizer": _word_level_tokenizer_json(pre_tokenizers.Split(Regex("."), "isolated")),
         "Xenova/c4ai-command-r-v01-tokenizer": _word_level_tokenizer_json(pre_tokenizers.Whitespace()),
     }
-    expected: Final = {repo: len(Tokenizer.from_str(payload).encode(sample).ids) for repo, payload in served.items()}
-    anthropic_count: Final = len(Tokenizer.from_str(claude_json_str).encode(sample).ids)
+    expected: Final = {
+        repo: len(Tokenizer.from_str(payload).compile().encode(sample).ids) for repo, payload in served.items()
+    }
+    anthropic_count: Final = len(Tokenizer.from_str(claude_json_str).compile().encode(sample).ids)
     tiktoken_count: Final = litellm.token_counter(model="gpt-3.5-turbo", text=sample)
     assert len({*expected.values(), anthropic_count, tiktoken_count}) == len(expected) + 2
 

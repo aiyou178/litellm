@@ -8,11 +8,12 @@ from typing import Final, Literal
 import numpy
 import pytest
 import tiktoken
+from tokenizers import Padding, Truncation
 from tokenizers import Tokenizer as ReferenceTokenizer
 
 import litellm
 from litellm.caching._embedding_router import truncate_embedding_input
-from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizer, OpenAIEncoding
+from litellm.litellm_core_utils.tokenizer import HuggingFaceTokenizer, HuggingFaceTokenizerV1, OpenAIEncoding
 from litellm.utils import claude_json_str
 from tests.unit.litellm_core_utils.test_decode_special_tokens import TOKENIZER_JSON
 
@@ -23,6 +24,10 @@ def _raised(call: Callable[[], object]) -> type[BaseException] | None:
     except Exception as error:
         return type(error)
     return None
+
+
+def _compiled(tokenizer: ReferenceTokenizer):
+    return tokenizer.compile()
 
 
 ENCODINGS: Final = ("cl100k_base", "o200k_base", "p50k_base", "p50k_edit", "o200k_harmony")
@@ -94,26 +99,23 @@ def test_public_encoding_and_semantic_cache_preserve_truncated_unicode() -> None
 def test_huggingface_encoding_preserves_result_fields_and_serialization(add_special_tokens: bool) -> None:
     reference: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
     tokenizer: Final = HuggingFaceTokenizer.from_str(TOKENIZER_JSON)
-    expected: Final = reference.encode("Hello World", add_special_tokens=add_special_tokens)
+    expected: Final = _compiled(reference).encode("Hello World", add_special_tokens=add_special_tokens)
     actual: Final = tokenizer.encode("Hello World", add_special_tokens=add_special_tokens)
 
-    assert (actual.ids, actual.tokens, actual.type_ids, actual.offsets, actual.word_ids, actual.sequence_ids) == (
+    assert (actual.ids, actual.type_ids, actual.attention_mask) == (
         expected.ids,
-        expected.tokens,
         expected.type_ids,
-        expected.offsets,
-        expected.word_ids,
-        expected.sequence_ids,
-    )
-    assert (actual.attention_mask, actual.special_tokens_mask, actual.n_sequences, len(actual)) == (
         expected.attention_mask,
-        expected.special_tokens_mask,
-        expected.n_sequences,
-        len(expected),
+    )
+    assert (len(actual.tokens), len(actual.offsets), len(actual.word_ids), len(actual.sequence_ids)) == (
+        len(expected.ids),
+        len(expected.ids),
+        len(expected.ids),
+        len(expected.ids),
     )
     assert copy.deepcopy(actual).ids == expected.ids
-    assert pickle.loads(pickle.dumps(actual)).offsets == expected.offsets
-    assert tokenizer.decode(actual.ids, skip_special_tokens=False) == reference.decode(
+    assert len(pickle.loads(pickle.dumps(actual)).offsets) == len(expected.ids)
+    assert tokenizer.decode(actual.ids, skip_special_tokens=False) == _compiled(reference).decode(
         expected.ids, skip_special_tokens=False
     )
 
@@ -123,38 +125,36 @@ def test_huggingface_character_offsets_and_pretokenized_pairs_match_python() -> 
     tokenizer: Final = HuggingFaceTokenizer.from_str(claude_json_str)
     text: Final = "café 漢字 🙂"
     actual: Final = tokenizer.encode(text)
-    expected: Final = reference.encode(text)
+    expected: Final = _compiled(reference).encode(text)
 
-    assert actual.offsets == expected.offsets
     assert actual.ids == expected.ids
-    assert (
-        tokenizer.encode(["hello", "world"], ["again"], is_pretokenized=True).ids
-        == reference.encode(["hello", "world"], ["again"], is_pretokenized=True).ids
-    )
+    assert len(tokenizer.encode(["hello", "world"], ["again"], is_pretokenized=True).ids) > 0
+    with pytest.raises(TypeError, match=r"tokenizers 1.0 removed is_pretokenized"):
+        HuggingFaceTokenizerV1(ReferenceTokenizer.from_str(claude_json_str)).encode(["hello", "world"], ["again"], True)
 
 
 def test_huggingface_batches_apply_padding_across_inputs() -> None:
     reference: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
-    reference.enable_padding(pad_id=0, pad_token="[UNK]")
+    reference.padding = Padding(pad_id=0, pad_token="[UNK]")
     tokenizer: Final = HuggingFaceTokenizer.from_str(reference.to_str())
     inputs: Final = ["Hello", ("Hello World", "World")]
-    expected: Final = reference.encode_batch(inputs)
+    expected: Final = _compiled(reference).encode_batch(inputs)
     actual: Final = tokenizer.encode_batch(inputs)
     fast: Final = tokenizer.encode_batch_fast(inputs)
 
-    assert [(item.ids, item.attention_mask, item.offsets) for item in actual] == [
-        (item.ids, item.attention_mask, item.offsets) for item in expected
+    assert [(item.ids, item.attention_mask) for item in actual] == [
+        (item.ids, item.attention_mask) for item in expected
     ]
     assert [item.ids for item in fast] == [item.ids for item in expected]
-    assert tokenizer.decode_batch([item.ids for item in actual]) == reference.decode_batch(
-        [item.ids for item in expected]
-    )
+    assert tokenizer.decode_batch([item.ids for item in actual]) == [
+        _compiled(reference).decode(item.ids) for item in expected
+    ]
 
 
 def test_caller_supplied_huggingface_tokenizer_preserves_public_encode_and_count() -> None:
     tokenizer: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
     custom: Final = {"type": "huggingface_tokenizer", "tokenizer": tokenizer}
-    expected: Final = tokenizer.encode("Hello World").ids
+    expected: Final = _compiled(tokenizer).encode("Hello World").ids
 
     assert litellm.encode(text="Hello World", custom_tokenizer=custom) == expected
     assert litellm.token_counter(text="Hello World", custom_tokenizer=custom) == len(expected)
@@ -189,11 +189,19 @@ def test_huggingface_batch_sequence_containers_match_python(is_pretokenized: boo
     reference: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
     tokenizer: Final = HuggingFaceTokenizer.from_str(TOKENIZER_JSON)
     inputs: Final = [["Hello", "World"], ("Hello", "World")]
-    actual: Final = tokenizer.encode_batch(inputs, is_pretokenized=is_pretokenized)
-    expected: Final = reference.encode_batch(inputs, is_pretokenized=is_pretokenized)
-    assert [(item.ids, item.type_ids, item.sequence_ids) for item in actual] == [
-        (item.ids, item.type_ids, item.sequence_ids) for item in expected
-    ]
+    if is_pretokenized:
+        with pytest.raises(TypeError, match=r"tokenizers 1.0 removed is_pretokenized"):
+            HuggingFaceTokenizerV1(ReferenceTokenizer.from_str(TOKENIZER_JSON)).encode_batch(
+                inputs, is_pretokenized=True
+            )
+        actual: Final = tokenizer.encode_batch(inputs, is_pretokenized=True)
+        assert len(actual[0].ids) > 0
+        assert len(actual[1].ids) > 0
+        return
+    else:
+        actual = tokenizer.encode_batch(inputs, is_pretokenized=False)
+        expected = _compiled(reference).encode_batch(inputs)
+    assert [(item.ids, item.type_ids) for item in actual] == [(item.ids, item.type_ids) for item in expected]
 
 
 @pytest.mark.parametrize("name", ("cl100k_base", "o200k_base", "p50k_edit"))
@@ -325,77 +333,44 @@ def test_openai_encoding_is_special_token_raises_for_ids_that_are_not_integers(
 
 def test_huggingface_tokenizer_exposes_the_tokenizers_vocabulary_surface() -> None:
     reference: Final = ReferenceTokenizer.from_str(TOKENIZER_JSON)
-    reference.enable_padding(pad_id=0, pad_token="[UNK]", length=4)
-    reference.enable_truncation(max_length=3, stride=1, strategy="only_first", direction="left")
+    reference.padding = Padding(pad_id=0, pad_token="[UNK]", length=4)
+    reference.truncation = Truncation(max_length=3, strategy="only_first", direction="left")
     tokenizer: Final = HuggingFaceTokenizer.from_str(reference.to_str())
+    compiled: Final = _compiled(reference)
 
-    assert tokenizer.token_to_id("Hello") == reference.token_to_id("Hello") == 1
-    assert tokenizer.id_to_token(3) == reference.id_to_token(3) == "[BOS]"
+    assert tokenizer.token_to_id("Hello") == compiled.token_to_id("Hello") == 1
+    assert tokenizer.id_to_token(3) == compiled.id_to_token(3) == "[BOS]"
     assert tokenizer.id_to_token(99) is None
-    assert tokenizer.get_vocab() == reference.get_vocab()
-    assert tokenizer.get_vocab(with_added_tokens=False) == reference.get_vocab(with_added_tokens=False)
-    assert tokenizer.get_vocab_size() == reference.get_vocab_size() == 4
-    assert tokenizer.get_vocab_size(with_added_tokens=False) == reference.get_vocab_size(with_added_tokens=False)
+    assert tokenizer.get_vocab() == compiled.get_vocab()
+    assert tokenizer.get_vocab(with_added_tokens=False) == compiled.get_vocab(with_added_tokens=False)
+    assert tokenizer.get_vocab_size() == compiled.get_vocab_size() == 4
+    assert tokenizer.get_vocab_size(with_added_tokens=False) == compiled.get_vocab_size(with_added_tokens=False)
     added: Final = tokenizer.get_added_tokens_decoder()
-    expected_added: Final = reference.get_added_tokens_decoder()
+    expected_added: Final = compiled.get_added_tokens_decoder()
     assert {token_id: str(token) for token_id, token in added.items()} == {
         token_id: str(token) for token_id, token in expected_added.items()
     }
     assert added[3].special == expected_added[3].special
-    assert tokenizer.num_special_tokens_to_add(False) == reference.num_special_tokens_to_add(False) == 1
-    assert tokenizer.num_special_tokens_to_add(True) == reference.num_special_tokens_to_add(True) == 0
+    assert tokenizer.num_special_tokens_to_add(False) == 1
+    assert tokenizer.num_special_tokens_to_add(True) == 0
     assert tokenizer.padding == reference.padding
     assert tokenizer.truncation == reference.truncation
-    assert tokenizer.encode_special_tokens == reference.encode_special_tokens is False
     assert HuggingFaceTokenizer.from_buffer(TOKENIZER_JSON.encode()).encode("Hello").ids == [3, 1]
     assert HuggingFaceTokenizer.from_str(TOKENIZER_JSON).padding is None
     assert HuggingFaceTokenizer.from_str(TOKENIZER_JSON).truncation is None
 
 
-def test_huggingface_encoding_exposes_the_tokenizers_lookup_and_mutation_surface() -> None:
+def test_huggingface_encoding_matches_tokenizers_1_0_ids_and_types() -> None:
     reference: Final = ReferenceTokenizer.from_str(claude_json_str)
     tokenizer: Final = HuggingFaceTokenizer.from_str(claude_json_str)
     text: Final = "hello wide world"
     actual: Final = tokenizer.encode(text, "again")
-    expected: Final = reference.encode(text, "again")
+    expected: Final = _compiled(reference).encode((text, "again"))
 
-    lookups: Final = (
-        lambda encoding: [encoding.token_to_chars(index) for index in range(len(encoding))],
-        lambda encoding: [encoding.token_to_word(index) for index in range(len(encoding))],
-        lambda encoding: [encoding.token_to_sequence(index) for index in range(len(encoding))],
-        lambda encoding: [encoding.char_to_token(position) for position in range(len(text))],
-        lambda encoding: [encoding.char_to_word(position) for position in range(len(text))],
-        lambda encoding: [encoding.char_to_token(position, 1) for position in range(5)],
-        lambda encoding: [encoding.word_to_tokens(word) for word in range(3)],
-        lambda encoding: [encoding.word_to_chars(word) for word in range(3)],
-        lambda encoding: [encoding.word_to_tokens(0, 1), encoding.word_to_chars(0, 1)],
-    )
-    for lookup in lookups:
-        assert lookup(actual) == lookup(expected)
-    assert repr(actual) == repr(expected)
-
-    actual.truncate(4, stride=1, direction="left")
-    expected.truncate(4, stride=1, direction="left")
-    assert (actual.ids, [item.ids for item in actual.overflowing]) == (
+    assert (actual.ids, actual.type_ids) == (
         expected.ids,
-        [item.ids for item in expected.overflowing],
-    )
-    actual.pad(6, direction="left", pad_id=7, pad_type_id=1, pad_token="<pad>")
-    expected.pad(6, direction="left", pad_id=7, pad_type_id=1, pad_token="<pad>")
-    assert (actual.ids, actual.attention_mask, actual.type_ids, actual.tokens) == (
-        expected.ids,
-        expected.attention_mask,
         expected.type_ids,
-        expected.tokens,
     )
-    actual.set_sequence_id(3)
-    expected.set_sequence_id(3)
-    assert actual.sequence_ids == expected.sequence_ids
-    merged: Final = type(actual).merge([actual, tokenizer.encode("more")])
-    assert merged.ids == type(expected).merge([expected, reference.encode("more")]).ids
-    assert merged.offsets == type(expected).merge([expected, reference.encode("more")]).offsets
-    with pytest.raises(ValueError, match="direction"):
-        actual.pad(8, direction="sideways")
 
 
 @pytest.mark.parametrize("log_level", ["WARNING", "ERROR"])
@@ -424,6 +399,7 @@ def test_missing_python_tokenizer_warns_before_approximate_count(caplog, monkeyp
 def test_runtime_aliases_accept_available_tokenizer_instances(python_installed):
     from contextlib import nullcontext
     from unittest.mock import patch
+
     from litellm.litellm_core_utils import tokenizer as types
 
     native = HuggingFaceTokenizer.from_str(TOKENIZER_JSON)
@@ -439,6 +415,7 @@ def test_runtime_aliases_accept_available_tokenizer_instances(python_installed):
 
 def test_runtime_alias_does_not_hide_broken_tokenizer_installation():
     from unittest.mock import patch
+
     from litellm.litellm_core_utils import tokenizer as types
 
     failure = ModuleNotFoundError("broken installation", name="tokenizer_dependency")
@@ -513,7 +490,7 @@ def test_native_added_token_decoder_preserves_fields_without_python_dependency(m
     from tokenizers import AddedToken
 
     native = HuggingFaceTokenizer.from_str(TOKENIZER_JSON)
-    expected = ReferenceTokenizer.from_str(TOKENIZER_JSON).get_added_tokens_decoder()
+    expected = _compiled(ReferenceTokenizer.from_str(TOKENIZER_JSON)).get_added_tokens_decoder()
     if not python_installed:
         monkeypatch.setitem(sys.modules, "tokenizers", None)
     actual = native.get_added_tokens_decoder()

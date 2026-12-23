@@ -13,6 +13,10 @@ from tests.unit.litellm_core_utils.test_decode_special_tokens import TOKENIZER_J
 TEXTS: Final = ("hello <|endoftext|> world", "café 漢字 🙂", "  def f():\n    return 1\n", "<SOS>hello<EOT> again")
 
 
+def _compiled(tokenizer: Tokenizer):
+    return tokenizer.compile()
+
+
 @pytest.mark.parametrize("name", ("cl100k_base", "o200k_base"))
 @pytest.mark.parametrize("text", TEXTS)
 def test_native_encoding_matches_tiktoken(name: str, text: str) -> None:
@@ -23,7 +27,7 @@ def test_native_encoding_matches_tiktoken(name: str, text: str) -> None:
     reference: Final = tiktoken.get_encoding(name)
 
     ids: Final = encoding.encode(text, disallowed_special=())
-    assert ids == reference.encode(text, disallowed_special=())
+    assert ids == tiktoken.get_encoding(name).encode(text, disallowed_special=())
     assert encoding.decode(ids) == reference.decode(ids)
 
 
@@ -35,6 +39,7 @@ def test_native_anthropic_tokenizer_matches_python(text: str) -> None:
     reference: Final = Tokenizer.from_str(claude_json_str)
 
     ids: Final = HuggingFaceTokenizer(native).encode(text).ids
+    reference = reference.compile()
     assert ids == reference.encode(text).ids
     assert HuggingFaceTokenizer(native).decode(ids) == reference.decode(ids)
 
@@ -46,6 +51,7 @@ def test_native_custom_tokenizer_matches_python() -> None:
     native: Final = HuggingFaceTokenizer(factory.from_json(TOKENIZER_JSON))
     reference: Final = Tokenizer.from_str(TOKENIZER_JSON)
 
+    reference = reference.compile()
     assert native.encode("Hello World").ids == reference.encode("Hello World").ids
     assert native.decode(reference.encode("Hello World").ids) == reference.decode(reference.encode("Hello World").ids)
 
@@ -60,7 +66,7 @@ def test_python_tokenizer_missing_dependency_is_actionable() -> None:
 
 def test_python_tokenizer_factory_preserves_installed_interface() -> None:
     result: Final = tokenizer._python_tokenizer().from_str(TOKENIZER_JSON)
-    assert result.encode("Hello World").ids == Tokenizer.from_str(TOKENIZER_JSON).encode("Hello World").ids
+    assert result.encode("Hello World").ids == _compiled(Tokenizer.from_str(TOKENIZER_JSON)).encode("Hello World").ids
 
 
 def test_python_tokenizer_preserves_unrelated_import_failure() -> None:
